@@ -13,7 +13,8 @@ public class DbManager implements AutoCloseable {
     private static final Pattern SAFE_IDENTIFIER = Pattern.compile("^[\\w.]{1,64}$");
 
     private Connection conn;
-    private static ConfigManager configManager;
+    private boolean closed;
+    private final ConfigManager configManager;
     public static final Logger LOGGER = LoggerFactory.getLogger("whitelistdb");
     private final String table;
     private final String placeholderColumn;
@@ -27,7 +28,7 @@ public class DbManager implements AutoCloseable {
     }
 
     public DbManager(ConfigManager configManager) {
-        DbManager.configManager = configManager;
+        this.configManager = configManager;
         ConfigManager.Config cfg = configManager.get();
 
         // Table and column names can't be passed as SQL parameters, so they're validated here and
@@ -61,7 +62,8 @@ public class DbManager implements AutoCloseable {
         return value;
     }
 
-    private synchronized Connection getConnection() {
+    private Connection getConnection() {
+        if (closed) return null;
         ConfigManager.Config cfg = configManager.get();
         try {
             if (conn == null || conn.isClosed()) {
@@ -81,42 +83,59 @@ public class DbManager implements AutoCloseable {
         return conn;
     }
 
-    public boolean isPlayerWhitelisted(UUID uuid) {
-        Connection c = getConnection();
-        if (c == null) return false;
-        // table is validated at construction time – safe to embed
-        try (PreparedStatement st = c.prepareStatement(
-                "SELECT 1 FROM " + table + " WHERE uuid = CAST(? AS uuid) LIMIT 1")) {
-            st.setString(1, uuid.toString());
-            try (ResultSet rs = st.executeQuery()) {
-                return rs.next();
+    @FunctionalInterface
+    private interface ResultReader<T> {
+        T read(ResultSet result) throws SQLException;
+    }
+
+    private synchronized <T> T readPlayer(UUID uuid, String sql, ResultReader<T> reader,
+                                          T fallback, String errorMessage) {
+        for (int attempt = 0; attempt < 2; attempt++) {
+            Connection c = getConnection();
+            if (c == null) return fallback;
+
+            try (PreparedStatement st = c.prepareStatement(sql)) {
+                st.setString(1, uuid.toString());
+                try (ResultSet rs = st.executeQuery()) {
+                    return reader.read(rs);
+                }
+            } catch (SQLException e) {
+                String state = e.getSQLState();
+                boolean connectionFailure = state != null && state.startsWith("08");
+                if (connectionFailure) {
+                    conn = null;
+                    try {
+                        c.close();
+                    } catch (SQLException closeError) {
+                        e.addSuppressed(closeError);
+                    }
+                    if (attempt == 0) {
+                        LOGGER.debug("Retrying player lookup after a database connection failure", e);
+                        continue;
+                    }
+                }
+                LOGGER.error(errorMessage, uuid, e);
+                return fallback;
             }
-        } catch (SQLException e) {
-            LOGGER.error("Failed to check whitelist for {}", uuid, e);
         }
-        return false;
+        return fallback;
+    }
+
+    public boolean isPlayerWhitelisted(UUID uuid) {
+        return readPlayer(uuid, "SELECT 1 FROM " + table + " WHERE uuid = CAST(? AS uuid) LIMIT 1",
+                ResultSet::next, false, "Failed to check whitelist for {}");
     }
 
     public boolean isPlayerBanned(UUID uuid) {
-        Connection c = getConnection();
-        if (c == null) return false;
-        try (PreparedStatement st = c.prepareStatement(
-                "SELECT banned FROM " + table + " WHERE uuid = CAST(? AS uuid) LIMIT 1")) {
-            st.setString(1, uuid.toString());
-            try (ResultSet rs = st.executeQuery()) {
-                if (rs.next()) return rs.getBoolean("banned");
-            }
-        } catch (SQLException e) {
-            LOGGER.error("Failed to check ban status for {}", uuid, e);
-        }
-        return false;
+        return readPlayer(uuid, "SELECT banned FROM " + table + " WHERE uuid = CAST(? AS uuid) LIMIT 1",
+                rs -> rs.next() && rs.getBoolean("banned"), false, "Failed to check ban status for {}");
     }
 
     /**
      * Marks the player as banned. When ban reasons are enabled the reason column is set too
      * (cleared if {@code reason} is null); when they're disabled the reason is ignored.
      */
-    public boolean banPlayer(UUID uuid, String reason) {
+    public synchronized boolean banPlayer(UUID uuid, String reason) {
         Connection c = getConnection();
         if (c == null) return false;
         if(configManager.isBanReasonsEnabled()){
@@ -143,7 +162,7 @@ public class DbManager implements AutoCloseable {
     }
 
     /** Unbans the player and, when ban reasons are enabled, clears the stored reason. */
-    public boolean unbanPlayer(UUID uuid) {
+    public synchronized boolean unbanPlayer(UUID uuid) {
         Connection c = getConnection();
         if (c == null) return false;
         String sql = banReasonsEnabled
@@ -160,23 +179,13 @@ public class DbManager implements AutoCloseable {
     }
 
     public String getPlayerPlaceholder(UUID uuid) {
-        Connection c = getConnection();
-        if (c == null) return null;
-        // placeholderColumn is validated at construction time – safe to embed
-        try (PreparedStatement st = c.prepareStatement(
-                "SELECT " + placeholderColumn + " FROM " + table + " WHERE uuid = CAST(? AS uuid)")) {
-            st.setString(1, uuid.toString());
-            try (ResultSet rs = st.executeQuery()) {
-                if (rs.next()) return rs.getString(placeholderColumn);
-            }
-        } catch (SQLException e) {
-            LOGGER.error("Failed to get placeholder for {}", uuid, e);
-        }
-        return null;
+        return readPlayer(uuid, "SELECT " + placeholderColumn + " FROM " + table + " WHERE uuid = CAST(? AS uuid)",
+                rs -> rs.next() ? rs.getString(placeholderColumn) : null, null, "Failed to get placeholder for {}");
     }
 
     @Override
     public synchronized void close() {
+        closed = true;
         if (conn != null) {
             try {
                 conn.close();
