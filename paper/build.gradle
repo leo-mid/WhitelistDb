@@ -12,6 +12,7 @@ repositories {
 
 // Paper never released a 26.1 build (its first 26.x build is 26.1.1).
 def minecraftVersions = [
+        "26.4",
         "26.3",
         "26.2",
         "26.1.2",

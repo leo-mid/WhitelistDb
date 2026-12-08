@@ -4,6 +4,7 @@ plugins {
 }
 
 val minecraftVersions = listOf(
+    "26.4",
     "26.3",
     "26.2",
     "26.1.2",
@@ -21,23 +22,32 @@ base {
 }
 
 val fabricApiVersions = mapOf(
-    "26.3" to "0.160.5+26.3",
-    "26.2" to "0.154.2+26.2",
-    "26.1.2" to "0.154.2+26.1.2",
+    "26.4" to "0.169.2+26.4",
+    "26.3" to "0.169.0+26.3",
+    "26.2" to "0.161.1+26.2",
+    "26.1.2" to "0.155.4+26.1.2",
     "26.1.1" to "0.145.4+26.1.1",
     "26.1" to "0.145.1+26.1"
 )
 
+// https://github.com/lucko/fabric-permissions-api/releases
+// ^ github for the api
+
 val permissionApiVersions = mapOf(
-    "26.3" to "0.7.0",
-    "26.2" to "0.7.0",
-    "26.1.2" to "0.7.0",
-    "26.1.1" to "0.7.0",
-    "26.1" to "0.7.0"
+    "26.4" to "0.7.2",
+    "26.3" to "0.7.2",
+    "26.2" to "0.7.2",
+    "26.1.2" to "0.7.2",
+    "26.1.1" to "0.7.2",
+    "26.1" to "0.7.2"
 )
 
+// https://github.com/Patbox/TextPlaceholderAPI/releases
+// ^ github for the api
+
 val placeholderApiVersions = mapOf(
-    "26.3" to "3.0.0+26.1",
+    "26.4" to "3.3.0+26.4",
+    "26.3" to "3.2.0+26.3",
     "26.2" to "3.0.0+26.1",
     "26.1.2" to "3.0.0+26.1",
     "26.1.1" to "3.0.0+26.1",

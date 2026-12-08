@@ -4,6 +4,7 @@ plugins {
 }
 
 def minecraftVersions = [
+        "26.4",
         "26.3",
         "26.2",
         "26.1.2",
@@ -25,9 +26,10 @@ if (requested != null && !requested.startsWith("1.")) {
 // Latest NeoForge build for each Minecraft version.
 // 26.1 and 26.1.1 never got a stable NeoForge release, so those use the last beta.
 def neoforgeVersions = [
-        "26.3"  : "26.3.0.99",
-        "26.2"  : "26.2.0.93",
-        "26.1.2": "26.1.2.124",
+        "26.4"  : "26.4.0.0-beta",
+        "26.3"  : "26.3.0.119",
+        "26.2"  : "26.2.0.95",
+        "26.1.2": "26.1.2.130",
         "26.1.1": "26.1.1.15-beta",
         "26.1"  : "26.1.0.19-beta"
 ]
