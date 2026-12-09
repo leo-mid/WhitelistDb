@@ -21,6 +21,9 @@ if (requested != null && !requested.startsWith("1.")) {
         throw new GradleException("Unsupported Minecraft version '$requested' for :neoforge. Supported: $minecraftVersions")
     }
     minecraftVersion = requested
+    sourceSets.main.java.srcDir(
+            minecraftVersion == "26.4" ? "src/compat/v26_4/java" : "src/compat/legacy/java"
+    )
 }
 
 // Latest NeoForge build for each Minecraft version.

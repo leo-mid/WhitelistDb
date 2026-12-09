@@ -89,7 +89,7 @@ public class WhitelistDbForge {
         dispatcher.register(
                 Commands.literal("whitelistdb")
                         .then(Commands.literal("toggle")
-                                .requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
+                                .requires(PermissionCompat.gamemaster())
                                 .executes(ctx -> {
                                     whitelistHandler.toggleWhitelist();
                                     boolean en = whitelistHandler.isWhitelistEnabled();
@@ -104,7 +104,7 @@ public class WhitelistDbForge {
 
         dispatcher.register(
                 Commands.literal("wban")
-                        .requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
+                        .requires(PermissionCompat.gamemaster())
                         .then(Commands.argument("player", StringArgumentType.string())
                                 .executes(ctx -> banPlayer(ctx, null))
                                 .then(Commands.argument("reason", StringArgumentType.greedyString())
@@ -113,7 +113,7 @@ public class WhitelistDbForge {
 
         dispatcher.register(
                 Commands.literal("wunban")
-                        .requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
+                        .requires(PermissionCompat.gamemaster())
                         .then(Commands.argument("player", StringArgumentType.greedyString())
                                 .executes(this::unbanPlayer))
         );
