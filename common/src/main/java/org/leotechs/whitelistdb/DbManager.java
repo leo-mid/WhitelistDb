@@ -4,6 +4,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.sql.*;
+import java.util.Properties;
 import java.util.UUID;
 import java.util.regex.Pattern;
 
@@ -12,8 +13,14 @@ public class DbManager implements AutoCloseable {
     // Only allow simple identifiers: letters, digits, underscores, dots – no spaces or SQL metacharacters.
     private static final Pattern SAFE_IDENTIFIER = Pattern.compile("^[\\w.]{1,64}$");
 
-    private Connection conn;
-    private boolean closed;
+    private static final String CONNECT_TIMEOUT_SECONDS = "5";
+    private static final String LOGIN_TIMEOUT_SECONDS = "10";
+    private static final String SOCKET_TIMEOUT_SECONDS = "10";
+    private static final int VALIDATE_TIMEOUT_SECONDS = 2;
+
+    // volatile: close() deliberately runs without the lock that the login threads hold while querying.
+    private volatile Connection conn;
+    private volatile boolean closed;
     private final ConfigManager configManager;
     public static final Logger LOGGER = LoggerFactory.getLogger("whitelistdb");
     private final String table;
@@ -42,13 +49,7 @@ public class DbManager implements AutoCloseable {
                 : null;
 
         try {
-            Class.forName("org.postgresql.Driver");
-        } catch (ClassNotFoundException e) {
-            LOGGER.error("PostgreSQL JDBC driver not found in classpath", e);
-            return;
-        }
-        try {
-            conn = DriverManager.getConnection(cfg.jdbcUrl(), cfg.getUsername(), cfg.getPassword());
+            conn = openConnection();
             LOGGER.info("Connected to database successfully.");
         } catch (SQLException e) {
             LOGGER.error("Failed to connect to database", e);
@@ -62,25 +63,62 @@ public class DbManager implements AutoCloseable {
         return value;
     }
 
+    /** Opens a new connection with bounded connect/login/read times. */
+    private Connection openConnection() throws SQLException {
+        try {
+            Class.forName("org.postgresql.Driver");
+        } catch (ClassNotFoundException e) {
+            throw new SQLException("PostgreSQL JDBC driver not found in classpath", e);
+        }
+        ConfigManager.Config cfg = configManager.get();
+        Properties props = new Properties();
+        if (cfg.getUsername() != null) props.setProperty("user", cfg.getUsername());
+        if (cfg.getPassword() != null) props.setProperty("password", cfg.getPassword());
+        props.setProperty("connectTimeout", CONNECT_TIMEOUT_SECONDS);
+        props.setProperty("loginTimeout", LOGIN_TIMEOUT_SECONDS);
+        props.setProperty("socketTimeout", SOCKET_TIMEOUT_SECONDS);
+        props.setProperty("tcpKeepAlive", "true");
+        return DriverManager.getConnection(cfg.jdbcUrl(), props);
+    }
+
+    /**
+     * Drops a connection without waiting on it. {@link Connection#abort} closes the socket from the
+     * calling thread, so it also unblocks any thread that is stuck reading from it.
+     */
+    private static void discard(Connection c) {
+        try {
+            c.abort(Runnable::run);
+        } catch (SQLException | RuntimeException ignored) {
+            // nothing useful to do; the connection is being thrown away anyway
+        }
+    }
+
     private Connection getConnection() {
         if (closed) return null;
-        ConfigManager.Config cfg = configManager.get();
+        Connection c = conn;
         try {
-            if (conn == null || conn.isClosed()) {
-                try {
-                    Class.forName("org.postgresql.Driver");
-                } catch (ClassNotFoundException e) {
-                    LOGGER.error("PostgreSQL JDBC driver not found", e);
-                    return null;
-                }
-                conn = DriverManager.getConnection(cfg.jdbcUrl(), cfg.getUsername(), cfg.getPassword());
-                LOGGER.info("Reconnected to database.");
+            // isClosed() only reflects local state, so a connection the network silently dropped still
+            // looks open. isValid() actually talks to the server and is bounded by its timeout.
+            if (c != null && c.isValid(VALIDATE_TIMEOUT_SECONDS)) return c;
+            if (c != null) {
+                conn = null;
+                discard(c);
             }
+            c = openConnection();
+            conn = c;
+            if (closed) {
+                // close() ran while we were connecting
+                conn = null;
+                discard(c);
+                return null;
+            }
+            LOGGER.info("Reconnected to database.");
+            return c;
         } catch (SQLException e) {
             LOGGER.error("Failed to reconnect to database", e);
             conn = null;
+            return null;
         }
-        return conn;
     }
 
     @FunctionalInterface
@@ -104,11 +142,7 @@ public class DbManager implements AutoCloseable {
                 boolean connectionFailure = state != null && state.startsWith("08");
                 if (connectionFailure) {
                     conn = null;
-                    try {
-                        c.close();
-                    } catch (SQLException closeError) {
-                        e.addSuppressed(closeError);
-                    }
+                    discard(c);
                     if (attempt == 0) {
                         LOGGER.debug("Retrying player lookup after a database connection failure", e);
                         continue;
@@ -127,8 +161,8 @@ public class DbManager implements AutoCloseable {
     }
 
     public boolean isPlayerBanned(UUID uuid) {
-        return readPlayer(uuid, "SELECT banned FROM " + table + " WHERE uuid = CAST(? AS uuid) LIMIT 1",
-                rs -> rs.next() && rs.getBoolean("banned"), false, "Failed to check ban status for {}");
+        return readPlayer(uuid, "SELECT " + banColumn + " FROM " + table + " WHERE uuid = CAST(? AS uuid) LIMIT 1",
+                rs -> rs.next() && rs.getBoolean(1), false, "Failed to check ban status for {}");
     }
 
     /**
@@ -138,25 +172,17 @@ public class DbManager implements AutoCloseable {
     public synchronized boolean banPlayer(UUID uuid, String reason) {
         Connection c = getConnection();
         if (c == null) return false;
-        if(configManager.isBanReasonsEnabled()){
-            try (PreparedStatement st = c.prepareStatement(
-                    "UPDATE " + table + " SET banned = true, " + configManager.getBanReasonColumn() + " = ? WHERE uuid = CAST(? AS uuid)")) {
-                st.setString(1, reason);
-                st.setString(2, uuid.toString());
-                st.executeUpdate();
-                return true;
-            } catch (SQLException e) {
-                LOGGER.error("Failed to ban player {}", uuid, e);
-            }
-        } else{
-            try (PreparedStatement st = c.prepareStatement(
-                    "UPDATE " + table + " SET banned = true WHERE uuid = CAST(? AS uuid)")) {
-                st.setString(1, uuid.toString());
-                st.executeUpdate();
-                return true;
-            } catch (SQLException e) {
-                LOGGER.error("Failed to ban player {}", uuid, e);
-            }
+        String sql = banReasonsEnabled
+                ? "UPDATE " + table + " SET " + banColumn + " = true, " + banReasonColumn + " = ? WHERE uuid = CAST(? AS uuid)"
+                : "UPDATE " + table + " SET " + banColumn + " = true WHERE uuid = CAST(? AS uuid)";
+        try (PreparedStatement st = c.prepareStatement(sql)) {
+            int i = 1;
+            if (banReasonsEnabled) st.setString(i++, reason);
+            st.setString(i, uuid.toString());
+            st.executeUpdate();
+            return true;
+        } catch (SQLException e) {
+            LOGGER.error("Failed to ban player {}", uuid, e);
         }
         return false;
     }
@@ -184,17 +210,13 @@ public class DbManager implements AutoCloseable {
     }
 
     @Override
-    public synchronized void close() {
+    public void close() {
         closed = true;
-        if (conn != null) {
-            try {
-                conn.close();
-                LOGGER.info("[WhitelistDB] Database connection closed.");
-            } catch (SQLException e) {
-                LOGGER.error("Error closing database connection", e);
-            } finally {
-                conn = null;
-            }
+        Connection c = conn;
+        conn = null;
+        if (c != null) {
+            discard(c);
+            LOGGER.info("[WhitelistDB] Database connection closed.");
         }
     }
 }
