@@ -48,7 +48,8 @@ dependencies {
 
     implementation(project(":common"))
     implementation("org.postgresql:postgresql:42.7.3")
-    implementation("me.clip:placeholderapi:2.11.7")
+    // PlaceholderAPI is a separate server plugin and must not be included in this plugin jar.
+    compileOnly("me.clip:placeholderapi:2.11.7")
 }
 
 base {

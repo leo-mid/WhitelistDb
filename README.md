@@ -60,8 +60,12 @@ If you're updating from an older version, the new settings are added to your exi
 * `banMessageWithReason` - the kick message used when a ban has a reason. `%reason%` is replaced with the reason and `\n` starts a new line.
   Bans without a reason (or with reasons turned off) use `banReason` instead.
 
-The placeholder for this mod is `%whitelistdb:playerinfo%`.
-* On 1.21.x the old `%whitelistdb:school%` placeholder also still works.
+Placeholder syntax depends on the platform:
+* Paper/Paper 1.21 with PlaceholderAPI: `%whitelistdb_playerinfo%`
+* Fabric: `%whitelistdb:playerinfo%`
+* On Fabric 1.21.x, the old `%whitelistdb:school%` placeholder also still works.
+
+The value comes from the configured `placeholder_column` (default `tag`) and may be text. TAB's playerlist objective only accepts a numeric value, so use this placeholder in a text-capable TAB field (such as the tablist name/header/footer), or configure `placeholder_column` to reference a column whose value is numeric if you specifically need it for an objective.
 
 Please note that currently neoforge **does not** support placeholders!
 

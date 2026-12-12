@@ -4,6 +4,7 @@ main: org.leotechs.whitelistdb.paper.WhitelistDbPaper
 api-version: '${api_version}'
 folia-supported: true
 description: Database-backed whitelist for Paper servers.
+softdepend: [PlaceholderAPI]
 authors:
   - Leo Midili
 
