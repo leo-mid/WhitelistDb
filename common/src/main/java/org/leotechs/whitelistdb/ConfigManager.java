@@ -9,6 +9,7 @@ import java.io.File;
 import java.io.FileReader;
 import java.io.FileWriter;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 
 public class ConfigManager {
 
@@ -54,6 +55,13 @@ public class ConfigManager {
     private Config config;
 
     public ConfigManager(File configDir) {
+        if (configDir != null) {
+            try {
+                Files.createDirectories(configDir.toPath());
+            } catch (Exception e) {
+                LOGGER.error("Failed to create config directory {}", configDir, e);
+            }
+        }
         this.configFile = new File(configDir, "whitelistdb-config.json");
         load();
     }
@@ -80,8 +88,13 @@ public class ConfigManager {
     }
 
     public void save() {
-        try (FileWriter writer = new FileWriter(configFile, StandardCharsets.UTF_8)) {
-            GSON.toJson(config, writer);
+        try {
+            File parent = configFile.getAbsoluteFile().getParentFile();
+            if (parent != null) Files.createDirectories(parent.toPath());
+            try (FileWriter writer = new FileWriter(configFile, StandardCharsets.UTF_8)) {
+                GSON.toJson(config, writer);
+            }
+            LOGGER.debug("Saved config to {}", configFile.getAbsolutePath());
         } catch (Exception e) {
             LOGGER.error("Failed to save config", e);
         }

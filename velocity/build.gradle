@@ -2,6 +2,16 @@ plugins {
     id 'java'
 }
 
+java {
+    toolchain {
+        languageVersion = JavaLanguageVersion.of(25)
+    }
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.release = 21
+}
+
 repositories {
     maven {
         name = "papermc"
@@ -11,7 +21,7 @@ repositories {
 }
 
 dependencies {
-    compileOnly("com.velocitypowered:velocity-api:4.3.2-SNAPSHOT")
+    compileOnly("com.velocitypowered:velocity-api:3.4.0")
 
     implementation(project(":common"))
     implementation("org.postgresql:postgresql:42.7.3")

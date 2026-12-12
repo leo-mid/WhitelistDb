@@ -3,6 +3,7 @@ package org.leotechs.whitelistdb.velocity;
 import com.google.inject.Inject;
 import com.velocitypowered.api.event.Subscribe;
 import com.velocitypowered.api.event.connection.PreLoginEvent;
+import com.velocitypowered.api.event.proxy.ProxyInitializeEvent;
 import com.velocitypowered.api.event.proxy.ProxyShutdownEvent;
 import com.velocitypowered.api.event.player.ServerConnectedEvent;
 import com.velocitypowered.api.plugin.Plugin;
@@ -49,8 +50,10 @@ public class WhitelistDbVelocity {
         dbManager = new DbManager(configManager);
         whitelistHandler = new WhitelistHandler(dbManager, configManager);
         PlayerCache.init(dataDirectory);
+    }
 
-        proxy.getEventManager().register(this, this);
+    @Subscribe
+    public void onProxyInitialize(ProxyInitializeEvent event) {
         proxy.getCommandManager().register(
                 proxy.getCommandManager().metaBuilder("whitelistdb").plugin(this).build(),
                 new WhitelistDbCommand());
