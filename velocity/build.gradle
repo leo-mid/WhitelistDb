@@ -1,0 +1,48 @@
+plugins {
+    id 'java'
+}
+
+repositories {
+    maven {
+        name = "papermc"
+        url = uri("https://repo.papermc.io/repository/maven-public/")
+    }
+    mavenCentral()
+}
+
+dependencies {
+    compileOnly("com.velocitypowered:velocity-api:4.3.2-SNAPSHOT")
+
+    implementation(project(":common"))
+    implementation("org.postgresql:postgresql:42.7.3")
+}
+
+base {
+    archivesName.set("${project.archives_base_name}-velocity")
+}
+
+def pluginProps = [
+    "version" : project.version,
+]
+
+tasks.processResources {
+    inputs.properties(pluginProps)
+
+    filesMatching("velocity-plugin.json") {
+        expand(pluginProps)
+    }
+}
+
+tasks.jar {
+    dependsOn(":common:jar")
+
+    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+
+    from {
+        configurations.runtimeClasspath.collect {
+            it.isDirectory() ? it : zipTree(it)
+        }
+    }
+
+    exclude("META-INF/*.SF", "META-INF/*.DSA", "META-INF/*.RSA")
+}

@@ -1,0 +1,8 @@
+{
+  "id": "whitelistdb",
+  "name": "WhitelistDb",
+  "version": "${version}",
+  "description": "Database-backed whitelist for Minecraft proxy servers.",
+  "authors": ["Leo Midili"],
+  "main": "org.leotechs.whitelistdb.velocity.WhitelistDbVelocity"
+}

@@ -17,11 +17,12 @@ pluginManagement {
 rootProject.name = "WhitelistDbFabric"
 
 include(
-        "common",
-        "fabric",
-        "fabric-1.21",
-        "neoforge",
-        "neoforge-1.21",
-        "paper",
-        "paper-1.21"
+    "common",
+    "fabric",
+    "fabric-1.21",
+    "neoforge",
+    "neoforge-1.21",
+    "paper",
+    "paper-1.21",
+    "velocity"
 )
