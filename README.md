@@ -65,6 +65,20 @@ The placeholder for this mod is `%whitelistdb:playerinfo%`.
 
 Please note that currently neoforge **does not** support placeholders!
 
+## Velocity proxy forwarding
+
+WhitelistDb checks the UUID reported by the backend server. It does not decode Velocity's forwarding handshake itself. Install and configure a forwarding implementation on each backend so it passes the authenticated player's UUID to the server. Without that, the backend may assign an offline-mode UUID and WhitelistDb will correctly deny it if that UUID is absent from the database.
+
+Use Velocity's modern forwarding mode.
+
+| Backend | Forwarding support |
+| --- | --- |
+| Paper | Enable `proxies.velocity` in `config/paper-global.yml`; set its secret to match `velocity.toml`. Set `server.properties` `online-mode=false`, and set Paper's `proxies.velocity.online-mode` to match the proxy's online-mode setting. |
+| Fabric | Install [FabricProxy-Lite](https://github.com/OKTW-Network/FabricProxy-Lite) on the backend, start once to create its config, then set its `secret` to the same Velocity forwarding secret. Select a release matching the exact Minecraft version. |
+| NeoForge | Install [Proxy Compatible Forge](https://github.com/adde0109/Proxy-Compatible-Forge) on the backend, start once to create its config, then set `forwarding.secret` to the same Velocity secret. Follow its instructions for the backend `online-mode` setting and check its platform/version support. |
+
+After restarting the proxy and backends, compare the player's UUID in the whitelist database with the UUID reported by the denial warning in the backend log. If they differ, forwarding is not being applied or the database contains a UUID generated for a different authentication mode. Do not work around this by disabling whitelist checks or accepting unverified forwarding data.
+
 ## Building
 Each platform is split into two modules:
 * `fabric` / `neoforge` / `paper` - 26.x, Java 25

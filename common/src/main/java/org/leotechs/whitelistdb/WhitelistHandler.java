@@ -1,8 +1,13 @@
 package org.leotechs.whitelistdb;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 import java.util.UUID;
 
 public class WhitelistHandler {
+
+    private static final Logger LOGGER = LoggerFactory.getLogger("whitelistdb");
 
     private boolean whitelistEnabled;
     private final DbManager db;
@@ -27,7 +32,12 @@ public class WhitelistHandler {
     
     public boolean allowPlayer(UUID uuid) {
         if (!whitelistEnabled) return true;
-        return db.isPlayerWhitelisted(uuid);
+        boolean allowed = db.isPlayerWhitelisted(uuid);
+        if (!allowed) {
+            LOGGER.warn("Whitelist denied UUID {}. If using a proxy, verify forwarding is enabled "
+                    + "and that this UUID has a row in the whitelist database.", uuid);
+        }
+        return allowed;
     }
 
     
