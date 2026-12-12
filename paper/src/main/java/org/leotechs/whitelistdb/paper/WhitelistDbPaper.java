@@ -53,6 +53,7 @@ public class WhitelistDbPaper extends JavaPlugin implements Listener {
 
     @Override
     public void onDisable() {
+        PlayerCache.saveCache();
         if (dbManager != null) {
             dbManager.close();
         }
@@ -80,7 +81,11 @@ public class WhitelistDbPaper extends JavaPlugin implements Listener {
     @EventHandler
     public void onPlayerJoin(PlayerJoinEvent event) {
         Player player = event.getPlayer();
-        PlayerCache.cachePlayer(player.getName(), player.getUniqueId());
+        String playerName = player.getName();
+        UUID playerUuid = player.getUniqueId();
+        PlayerCache.cachePlayerInMemory(playerName, playerUuid);
+        Bukkit.getAsyncScheduler().runNow(this,
+                task -> PlayerCache.saveCache());
     }
 
     @Override
@@ -135,23 +140,27 @@ public class WhitelistDbPaper extends JavaPlugin implements Listener {
     }
 
     private boolean handleBan(CommandSender sender, String name, String reason) {
-
         Player online = Bukkit.getPlayerExact(name);
-        UUID uuid     = online != null ? online.getUniqueId() : PlayerCache.getUuid(name);
+        UUID uuid = online != null ? online.getUniqueId() : PlayerCache.getUuid(name);
 
         if (uuid == null) {
             sender.sendMessage(Component.text("Player '" + name + "' not found in cache.").color(NamedTextColor.RED));
             return true;
         }
 
-        if (dbManager.banPlayer(uuid, reason)) {
-            if (online != null) {
-                online.kick(Component.text(configManager.getBanReason()).color(NamedTextColor.RED));
+        Bukkit.getAsyncScheduler().runNow(this, task -> {
+            if (dbManager.banPlayer(uuid, reason)) {
+                if (online != null) {
+                    online.getScheduler().run(this,
+                            scheduledTask -> online.kick(
+                                    Component.text(configManager.getBanReason()).color(NamedTextColor.RED)),
+                            () -> {});
+                }
+                sendMessage(sender, Component.text("Banned player: " + name));
+            } else {
+                sendMessage(sender, Component.text("Failed to ban player: " + name).color(NamedTextColor.RED));
             }
-            sender.sendMessage(Component.text("Banned player: " + name));
-        } else {
-            sender.sendMessage(Component.text("Failed to ban player: " + name).color(NamedTextColor.RED));
-        }
+        });
         return true;
     }
 
@@ -163,12 +172,22 @@ public class WhitelistDbPaper extends JavaPlugin implements Listener {
             return true;
         }
 
-        if (dbManager.unbanPlayer(uuid)) {
-            sender.sendMessage(Component.text("Unbanned player: " + name));
-        } else {
-            sender.sendMessage(Component.text("Failed to unban player: " + name).color(NamedTextColor.RED));
-        }
+        Bukkit.getAsyncScheduler().runNow(this, task -> {
+            if (dbManager.unbanPlayer(uuid)) {
+                sendMessage(sender, Component.text("Unbanned player: " + name));
+            } else {
+                sendMessage(sender, Component.text("Failed to unban player: " + name).color(NamedTextColor.RED));
+            }
+        });
         return true;
+    }
+
+    private void sendMessage(CommandSender sender, Component message) {
+        if (sender instanceof Player player) {
+            player.getScheduler().run(this, task -> player.sendMessage(message), () -> {});
+        } else {
+            Bukkit.getGlobalRegionScheduler().run(this, task -> sender.sendMessage(message));
+        }
     }
 
     public DbManager getDatabaseManager() {

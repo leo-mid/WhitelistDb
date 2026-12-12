@@ -33,7 +33,15 @@ public class PlayerCache {
     }
 
     public static void cachePlayer(String username, UUID uuid) {
+        cachePlayerInMemory(username, uuid);
+        save();
+    }
+
+    public static void cachePlayerInMemory(String username, UUID uuid) {
         NAME_TO_UUID.put(username.toLowerCase(Locale.ROOT), uuid);
+    }
+
+    public static void saveCache() {
         save();
     }
 
@@ -56,7 +64,7 @@ public class PlayerCache {
         }
     }
 
-    private static void save() {
+    private static synchronized void save() {
         try {
             Files.createDirectories(cacheFile.getParent());
             Map<String, String> raw = new LinkedHashMap<>();

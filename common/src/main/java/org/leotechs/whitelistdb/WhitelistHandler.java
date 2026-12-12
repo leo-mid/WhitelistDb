@@ -9,7 +9,7 @@ public class WhitelistHandler {
 
     private static final Logger LOGGER = LoggerFactory.getLogger("whitelistdb");
 
-    private boolean whitelistEnabled;
+    private volatile boolean whitelistEnabled;
     private final DbManager db;
     private final ConfigManager config;
 
@@ -23,7 +23,7 @@ public class WhitelistHandler {
         return whitelistEnabled;
     }
 
-    public void toggleWhitelist() {
+    public synchronized void toggleWhitelist() {
         whitelistEnabled = !whitelistEnabled;
         config.setWhitelistEnabled(whitelistEnabled);
         config.save();

@@ -83,6 +83,7 @@ After restarting the proxy and backends, compare the player's UUID in the whitel
 Each platform is split into two modules:
 * `fabric` / `neoforge` / `paper` - 26.x, Java 25
 * `fabric-1.21` / `neoforge-1.21` / `paper-1.21` - 1.21 - 1.21.11, Java 21
+* 'velocity' - Just has its own module, Java 25
 
 Every module uses the same `-PminecraftVersion` property and only reacts to versions it supports
 (1.x versions go to the `-1.21` modules, 26.x versions to the others).
@@ -95,6 +96,7 @@ Every module uses the same `-PminecraftVersion` property and only reacts to vers
 ./gradlew :fabric-1.21:build -PminecraftVersion=1.21.5
 ./gradlew :neoforge-1.21:build -PminecraftVersion=1.21.5
 ./gradlew :paper-1.21:build -PminecraftVersion=1.21.5
+./gradlew :velocity:build
 
 # Every version
 ./gradlew :fabric:buildAllVersions
@@ -107,4 +109,4 @@ Every module uses the same `-PminecraftVersion` property and only reacts to vers
 Jars end up in each module's `build/libs` folder.
 
 ## Mod Information
-Current version: 1.9.0
+Current version: 1.9.1
