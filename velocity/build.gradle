@@ -17,11 +17,15 @@ repositories {
         name = "papermc"
         url = uri("https://repo.papermc.io/repository/maven-public/")
     }
+    maven {
+        url = uri("https://repo.opencollab.dev/main/")
+    }
     mavenCentral()
 }
 
 dependencies {
     compileOnly("com.velocitypowered:velocity-api:3.4.0")
+    compileOnly("org.geysermc.floodgate:api:2.2.5-SNAPSHOT")
 
     implementation(project(":common"))
     implementation("org.postgresql:postgresql:42.7.3")

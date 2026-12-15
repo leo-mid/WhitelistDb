@@ -1,8 +1,9 @@
 package org.leotechs.whitelistdb.velocity;
 
 import com.google.inject.Inject;
+import com.velocitypowered.api.event.ResultedEvent;
 import com.velocitypowered.api.event.Subscribe;
-import com.velocitypowered.api.event.connection.PreLoginEvent;
+import com.velocitypowered.api.event.connection.LoginEvent;
 import com.velocitypowered.api.event.proxy.ProxyInitializeEvent;
 import com.velocitypowered.api.event.proxy.ProxyShutdownEvent;
 import com.velocitypowered.api.event.player.ServerConnectedEvent;
@@ -12,6 +13,7 @@ import com.velocitypowered.api.proxy.Player;
 import com.velocitypowered.api.proxy.ProxyServer;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
+import org.geysermc.floodgate.api.FloodgateApi;
 import org.leotechs.whitelistdb.ConfigManager;
 import org.leotechs.whitelistdb.DbManager;
 import org.leotechs.whitelistdb.PlayerCache;
@@ -23,6 +25,7 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
+import java.util.Objects;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 
@@ -40,6 +43,7 @@ public class WhitelistDbVelocity {
     private ConfigManager configManager;
     private DbManager dbManager;
     private WhitelistHandler whitelistHandler;
+    private FloodgateApi floodgateApi;
 
     @Inject
     public WhitelistDbVelocity(ProxyServer proxy, Logger logger, @DataDirectory Path dataDirectory) {
@@ -65,6 +69,10 @@ public class WhitelistDbVelocity {
                 new UnbanCommand());
 
         logger.info("[WhitelistDB] Velocity plugin enabled. Whitelist = {}", configManager.isEnabled());
+        if (proxy.getPluginManager().getPlugin("floodgate").isPresent()) {
+            floodgateApi = FloodgateApi.getInstance();
+            logger.info("[WhitelistDB] Floodgate detected; Bedrock players will be checked by Floodgate UUID.");
+        }
     }
 
     public void shutdown() {
@@ -78,16 +86,17 @@ public class WhitelistDbVelocity {
     }
 
     @Subscribe
-    public void onPreLogin(PreLoginEvent event) {
-        UUID uuid = event.getUniqueId();
+    public void onLogin(LoginEvent event) {
+        UUID uuid = getWhitelistUuid(event.getPlayer().getUniqueId());
+
         if (whitelistHandler.checkBanned(uuid)) {
-            event.setResult(PreLoginEvent.PreLoginComponentResult.denied(
+            event.setResult(ResultedEvent.ComponentResult.denied(
                     Component.text(configManager.getBanReason()).color(NamedTextColor.RED)));
             return;
         }
 
         if (!whitelistHandler.allowPlayer(uuid)) {
-            event.setResult(PreLoginEvent.PreLoginComponentResult.denied(
+            event.setResult(ResultedEvent.ComponentResult.denied(
                     Component.text(configManager.getMessage()).color(NamedTextColor.RED)));
         }
     }
@@ -95,12 +104,30 @@ public class WhitelistDbVelocity {
     @Subscribe
     public void onServerConnected(ServerConnectedEvent event) {
         Player player = event.getPlayer();
-        PlayerCache.cachePlayer(player.getUsername(), player.getUniqueId());
+        PlayerCache.cachePlayer(player.getUsername(), getWhitelistUuid(player.getUniqueId()));
+    }
+
+    private UUID getWhitelistUuid(UUID uuid) {
+        if (floodgateApi == null || !floodgateApi.isFloodgatePlayer(uuid)) {
+            return uuid;
+        }
+
+        UUID floodgateUuid = Objects.requireNonNull(
+                floodgateApi.getPlayer(uuid),
+                "Floodgate identified a player but returned no player data")
+                .getJavaUniqueId();
+        if (!uuid.equals(floodgateUuid)) {
+            logger.debug("[WhitelistDB] Using Floodgate UUID {} instead of linked Java UUID {}.",
+                    floodgateUuid, uuid);
+        }
+        return floodgateUuid;
     }
 
     private void handleBan(com.velocitypowered.api.command.CommandSource sender, String name, String reason) {
         Player online = proxy.getPlayer(name).orElse(null);
-        UUID uuid = online != null ? online.getUniqueId() : PlayerCache.getUuid(name);
+        UUID uuid = online != null
+                ? getWhitelistUuid(online.getUniqueId())
+                : PlayerCache.getUuid(name);
 
         if (uuid == null) {
             sender.sendMessage(Component.text("Player '" + name + "' not found in cache.").color(NamedTextColor.RED));

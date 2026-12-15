@@ -4,5 +4,11 @@
   "version": "${version}",
   "description": "Database-backed whitelist for Minecraft proxy servers.",
   "authors": ["Leo Midili"],
-  "main": "org.leotechs.whitelistdb.velocity.WhitelistDbVelocity"
+  "main": "org.leotechs.whitelistdb.velocity.WhitelistDbVelocity",
+  "dependencies": [
+    {
+      "id": "floodgate",
+      "optional": true
+    }
+  ]
 }
