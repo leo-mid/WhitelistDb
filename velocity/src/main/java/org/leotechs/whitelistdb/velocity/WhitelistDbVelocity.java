@@ -14,6 +14,7 @@ import com.velocitypowered.api.proxy.ProxyServer;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import org.geysermc.floodgate.api.FloodgateApi;
+import org.geysermc.floodgate.api.player.FloodgatePlayer;
 import org.leotechs.whitelistdb.ConfigManager;
 import org.leotechs.whitelistdb.DbManager;
 import org.leotechs.whitelistdb.PlayerCache;
@@ -112,15 +113,15 @@ public class WhitelistDbVelocity {
             return uuid;
         }
 
-        UUID floodgateUuid = Objects.requireNonNull(
+        FloodgatePlayer floodgatePlayer = Objects.requireNonNull(
                 floodgateApi.getPlayer(uuid),
-                "Floodgate identified a player but returned no player data")
-                .getJavaUniqueId();
-        if (!uuid.equals(floodgateUuid)) {
-            logger.debug("[WhitelistDB] Using Floodgate UUID {} instead of linked Java UUID {}.",
-                    floodgateUuid, uuid);
+                "Floodgate identified a player but returned no player data");
+        UUID correctUuid = floodgatePlayer.getCorrectUniqueId();
+        if (!uuid.equals(correctUuid)) {
+            logger.debug("[WhitelistDB] Using Floodgate profile UUID {} instead of login UUID {}.",
+                    correctUuid, uuid);
         }
-        return floodgateUuid;
+        return correctUuid;
     }
 
     private void handleBan(com.velocitypowered.api.command.CommandSource sender, String name, String reason) {
