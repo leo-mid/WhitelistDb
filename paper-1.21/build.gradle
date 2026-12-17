@@ -52,7 +52,7 @@ dependencies {
     compileOnly("io.papermc.paper:paper-api:${minecraftVersion}-R0.1-SNAPSHOT")
 
     implementation(project(":common"))
-    implementation("org.postgresql:postgresql:42.7.3")
+    implementation('org.postgresql:postgresql:42.7.15')
     // PlaceholderAPI is its own plugin on the server, so it must not be bundled into this jar.
     compileOnly("me.clip:placeholderapi:2.11.7")
 }

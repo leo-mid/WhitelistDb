@@ -107,7 +107,7 @@ dependencies {
 
     include(modImplementation("me.lucko:fabric-permissions-api:${permissionApiVersions.getValue(minecraftVersion)}")!!)
     include(modImplementation("eu.pb4:placeholder-api:${placeholderApiVersions.getValue(minecraftVersion)}")!!)
-    include(implementation("org.postgresql:postgresql:42.7.3")!!)
+    include(implementation("org.postgresql:postgresql:42.7.15")!!)
 
     include(project(":common"))
     implementation(project(":common"))

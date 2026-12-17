@@ -12,6 +12,7 @@ repositories {
 
 // Paper never released a 26.1 build (its first 26.x build is 26.1.1).
 def minecraftVersions = [
+        "26.4.1",
         "26.4",
         "26.3",
         "26.2",
@@ -47,7 +48,7 @@ dependencies {
     compileOnly("io.papermc.paper:paper-api:${minecraftVersion}.build.+")
 
     implementation(project(":common"))
-    implementation("org.postgresql:postgresql:42.7.3")
+    implementation('org.postgresql:postgresql:42.7.15')
     // PlaceholderAPI is a separate server plugin and must not be included in this plugin jar.
     compileOnly("me.clip:placeholderapi:2.11.7")
 }

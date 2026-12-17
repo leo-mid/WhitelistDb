@@ -55,7 +55,7 @@ neoForge {
 }
 
 dependencies {
-    jarJar(implementation("org.postgresql:postgresql:42.7.3"))
+    jarJar(implementation("org.postgresql:postgresql:42.7.15"))
 
     jarJar(implementation project(':common'))
 }
