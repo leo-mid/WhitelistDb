@@ -1,0 +1,190 @@
+name: Release
+
+# Runs when a GitHub release is published. Builds every loader (Fabric, NeoForge, Paper, Velocity)
+# for every Minecraft version listed in each module's build file, attaches the jars to the GitHub
+# release, and publishes them to Modrinth.
+#
+#   Mod version         = the release tag (a leading "v" is dropped, so tag v1.9.2 -> 1.9.2)
+#   Modrinth changelog  = the GitHub release description
+#
+# Required repository settings (Settings -> Secrets and variables -> Actions):
+#   secret   MODRINTH_TOKEN       Modrinth personal access token with the "Create versions" scope
+#   variable MODRINTH_PROJECT_ID  the project ID (or slug) of the mod on Modrinth
+
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build ${{ matrix.module }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { module: fabric,         loader: fabric,   build_file: fabric/build.gradle.kts }
+          - { module: fabric-1.21,    loader: fabric,   build_file: fabric-1.21/build.gradle.kts }
+          - { module: neoforge,       loader: neoforge, build_file: neoforge/build.gradle }
+          - { module: neoforge-1.21,  loader: neoforge, build_file: neoforge-1.21/build.gradle }
+          - { module: paper,          loader: paper,    build_file: paper/build.gradle }
+          - { module: paper-1.21,     loader: paper,    build_file: paper-1.21/build.gradle }
+          - { module: velocity,       loader: velocity, build_file: velocity/build.gradle }
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Work out the mod version from the release tag
+        env:
+          TAG: ${{ github.event.release.tag_name }}
+        run: echo "MOD_VERSION=${TAG#v}" >> "$GITHUB_ENV"
+
+      # 1.21.x modules and :common target Java 21, 26.x modules and Velocity use Java 25.
+      # Gradle finds both through the JAVA_HOME_<n>_X64 variables that setup-java exports.
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: |
+            21
+            25
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Build every supported Minecraft version
+        env:
+          MODULE: ${{ matrix.module }}
+          LOADER: ${{ matrix.loader }}
+          BUILD_FILE: ${{ matrix.build_file }}
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          manifest="dist/manifest-${MODULE}.tsv"
+          : > "$manifest"
+
+          # The supported Minecraft versions are read from the module's own
+          # `minecraftVersions` list so they only have to be maintained in one place.
+          if [ -n "$BUILD_FILE" ]; then
+            mapfile -t versions < <(
+              sed -n '/minecraftVersions *= *\(listOf(\|\[\)/,/^\(\]\|)\)/p' "$BUILD_FILE" \
+                | grep -oE '"[0-9][^"]*"' | tr -d '"'
+            )
+            if [ "${#versions[@]}" -eq 0 ]; then
+              echo "::error::Could not read minecraftVersions from $BUILD_FILE"
+              exit 1
+            fi
+          else
+            versions=("-")   # Velocity has no per-Minecraft-version build
+          fi
+
+          for mc in "${versions[@]}"; do
+            echo "::group::Building $MODULE for Minecraft $mc (mod version $MOD_VERSION)"
+            rm -rf "$MODULE/build/libs"
+
+            args=(":${MODULE}:build" "-Pmod_version=${MOD_VERSION}" "-Porg.gradle.java.installations.fromEnv=JAVA_HOME_21_X64,JAVA_HOME_25_X64")
+            [ "$mc" != "-" ] && args+=("-PminecraftVersion=${mc}")
+            ./gradlew "${args[@]}" --stacktrace
+
+            mapfile -t jars < <(find "$MODULE/build/libs" -maxdepth 1 -name '*.jar' \
+              ! -name '*-sources.jar' ! -name '*-dev.jar' ! -name '*-javadoc.jar' ! -name '*-plain.jar')
+            if [ "${#jars[@]}" -ne 1 ]; then
+              echo "::error::Expected exactly one jar for $MODULE $mc, found ${#jars[@]}: ${jars[*]:-none}"
+              exit 1
+            fi
+
+            cp "${jars[0]}" dist/
+            printf '%s\t%s\t%s\n' "$(basename "${jars[0]}")" "$LOADER" "$mc" >> "$manifest"
+            echo "::endgroup::"
+          done
+
+          cat "$manifest"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: jars-${{ matrix.module }}
+          path: dist/
+          if-no-files-found: error
+
+  publish:
+    name: Publish to Modrinth
+    needs: build          # nothing is published unless every module built successfully
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write     # needed to attach the jars to the GitHub release
+    env:
+      MODRINTH_TOKEN: ${{ secrets.MODRINTH_TOKEN }}
+      MODRINTH_PROJECT_ID: ${{ vars.MODRINTH_PROJECT_ID }}
+      RELEASE_TAG: ${{ github.event.release.tag_name }}
+      RELEASE_BODY: ${{ github.event.release.body }}
+      RELEASE_PRERELEASE: ${{ github.event.release.prerelease }}
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: jars-*
+          path: dist
+          merge-multiple: true
+
+      - name: Attach jars to the GitHub release
+        run: gh release upload "$RELEASE_TAG" dist/*.jar --clobber
+
+      - name: Publish to Modrinth
+        run: |
+          set -euo pipefail
+
+          if [ -z "${MODRINTH_TOKEN:-}" ] || [ -z "${MODRINTH_PROJECT_ID:-}" ]; then
+            echo "::error::Set the MODRINTH_TOKEN secret and the MODRINTH_PROJECT_ID variable."
+            exit 1
+          fi
+
+          mod_version="${RELEASE_TAG#v}"
+          version_type=$([ "$RELEASE_PRERELEASE" = "true" ] && echo beta || echo release)
+
+          cat dist/manifest-*.tsv > dist/manifest.tsv
+
+          # Velocity isn't tied to one Minecraft version, so list every version we build for.
+          all_versions=$(cut -f3 dist/manifest.tsv | grep -v '^-$' | sort -uV | jq -R . | jq -sc .)
+
+          while IFS=$'\t' read -r jar loader mc; do
+            case "$loader" in
+              fabric)   label=Fabric;   loaders='["fabric"]';          deps='[{"project_id":"P7dR8mSH","dependency_type":"required"}]' ;;  # Fabric API
+              neoforge) label=NeoForge; loaders='["neoforge"]';        deps='[]' ;;
+              paper)    label=Paper;    loaders='["paper","folia"]';   deps='[]' ;;
+              velocity) label=Velocity; loaders='["velocity"]';        deps='[]' ;;
+              *) echo "::error::Unknown loader '$loader'"; exit 1 ;;
+            esac
+
+            if [ "$mc" = "-" ]; then
+              name="WhitelistDb ${mod_version} (${label})"
+              game_versions="$all_versions"
+            else
+              name="WhitelistDb ${mod_version} (${label} ${mc})"
+              game_versions=$(jq -nc --arg v "$mc" '[$v]')
+            fi
+
+            jq -n \
+              --arg name "$name" \
+              --arg version_number "$mod_version" \
+              --arg changelog "$RELEASE_BODY" \
+              --arg project_id "$MODRINTH_PROJECT_ID" \
+              --arg version_type "$version_type" \
+              --argjson game_versions "$game_versions" \
+              --argjson loaders "$loaders" \
+              --argjson dependencies "$deps" \
+              '{name: $name, version_number: $version_number, changelog: $changelog,
+                dependencies: $dependencies, game_versions: $game_versions,
+                version_type: $version_type, loaders: $loaders, featured: false,
+                project_id: $project_id, file_parts: ["file"], primary_file: "file"}' \
+              > data.json
+
+            echo "Publishing: $name"
+            curl -sS --fail-with-body -X POST https://api.modrinth.com/v2/version \
+              -H "Authorization: ${MODRINTH_TOKEN}" \
+              -H "User-Agent: ${GH_REPO} (GitHub Actions release workflow)" \
+              -F "data=<data.json;type=application/json" \
+              -F "file=@dist/${jar};type=application/java-archive"
+            echo
+            sleep 1
+          done < dist/manifest.tsv

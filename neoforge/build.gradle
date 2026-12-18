@@ -16,15 +16,26 @@ def minecraftVersions = [
 // so they're ignored here and this module falls back to its default version.
 def requested = providers.gradleProperty("minecraftVersion").orNull
 def minecraftVersion = "26.3"
+
 if (requested != null && !requested.startsWith("1.")) {
-    if (!minecraftVersions.contains(requested)) {
-        throw new GradleException("Unsupported Minecraft version '$requested' for :neoforge. Supported: $minecraftVersions")
+    if (minecraftVersions.contains(requested)) {
+        minecraftVersion = requested
+    } else {
+        def targetsNeoforge = gradle.startParameter.taskNames.any {
+            it.startsWith(":neoforge") || it.startsWith("neoforge")
+        }
+        if (targetsNeoforge) {
+            throw new GradleException("Unsupported Minecraft version '$requested' for :neoforge. Supported: $minecraftVersions")
+        }
+        logger.lifecycle(":neoforge doesn't support $requested, configuring with default $minecraftVersion instead")
     }
-    minecraftVersion = requested
-    sourceSets.main.java.srcDir(
-            minecraftVersion == "26.4" ? "src/compat/v26_4/java" : "src/compat/legacy/java"
-    )
 }
+
+// Applied regardless of whether -PminecraftVersion was passed, so the default build
+// also gets the right compat sources.
+sourceSets.main.java.srcDir(
+        minecraftVersion == "26.4" ? "src/compat/v26_4/java" : "src/compat/legacy/java"
+)
 
 // Latest NeoForge build for each Minecraft version.
 // 26.1 and 26.1.1 never got a stable NeoForge release, so those use the last beta.
@@ -89,23 +100,30 @@ tasks.register("buildAllVersions") {
 
     def root = rootDir
     def path = project.path
+    def versions = minecraftVersions
 
     doLast {
         def isWindows = System.getProperty("os.name").toLowerCase().contains("windows")
         def gradlew = new File(root, isWindows ? "gradlew.bat" : "gradlew").absolutePath
 
-        minecraftVersions.each { version ->
+        versions.each { version ->
             println("======================================")
             println("Building Minecraft $version")
             println("======================================")
 
-            def process = new ProcessBuilder(gradlew, "${path}:build", "-PminecraftVersion=${version}")
+            // inheritIO() would send the child's output to the Gradle daemon, not your terminal,
+            // hiding the real error. Capture it and print it here instead.
+            def process = new ProcessBuilder(gradlew, "${path}:build", "-PminecraftVersion=${version}", "--console=plain")
                     .directory(root)
-                    .inheritIO()
+                    .redirectErrorStream(true)
                     .start()
 
-            if (process.waitFor() != 0) {
-                throw new GradleException("Build failed for Minecraft $version")
+            def output = process.inputStream.text
+            def code = process.waitFor()
+            println(output)
+
+            if (code != 0) {
+                throw new GradleException("Build failed for Minecraft $version (exit $code)")
             }
 
             println("Finished Minecraft $version")
