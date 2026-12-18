@@ -32,7 +32,7 @@ jobs:
           - { module: neoforge-1.21,  loader: neoforge, build_file: neoforge-1.21/build.gradle }
           - { module: paper,          loader: paper,    build_file: paper/build.gradle }
           - { module: paper-1.21,     loader: paper,    build_file: paper-1.21/build.gradle }
-          - { module: velocity,       loader: velocity, build_file: velocity/build.gradle }
+          - { module: velocity,       loader: velocity, build_file: "" }
     steps:
       - uses: actions/checkout@v4
 
