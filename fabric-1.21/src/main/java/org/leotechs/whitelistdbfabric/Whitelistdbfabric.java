@@ -18,10 +18,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.players.PlayerList;
-import org.leotechs.whitelistdb.ConfigManager;
-import org.leotechs.whitelistdb.DbManager;
-import org.leotechs.whitelistdb.PlayerCache;
-import org.leotechs.whitelistdb.WhitelistHandler;
+import org.leotechs.whitelistdb.*;
 import org.leotechs.whitelistdbfabric.compat.PlaceholderCompat;
 import org.leotechs.whitelistdbfabric.compat.ProfileCompat;
 import org.leotechs.whitelistdbfabric.mixin.ServerLoginNetworkHandlerAccessor;
@@ -40,6 +37,7 @@ public class Whitelistdbfabric implements ModInitializer {
     private static WhitelistHandler whitelistHandler;
     private static ConfigManager configManager;
     private static DbManager dbManager;
+    private static ApiManager apiManager;
 
     @Override
     public void onInitialize() {
@@ -48,10 +46,11 @@ public class Whitelistdbfabric implements ModInitializer {
 
         configManager = new ConfigManager(configDir);
         dbManager     = new DbManager(configManager);
+        apiManager    = new ApiManager(configManager);
 
         PlayerCache.init(Path.of("config"));
 
-        whitelistHandler = new WhitelistHandler(dbManager, configManager);
+        whitelistHandler = new WhitelistHandler(dbManager, configManager, apiManager);
 
         registerCommands();
         registerEvents();

@@ -16,10 +16,7 @@ import net.neoforged.neoforge.event.RegisterCommandsEvent;
 import net.neoforged.neoforge.event.server.ServerStoppingEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.server.ServerStartedEvent;
-import org.leotechs.whitelistdb.ConfigManager;
-import org.leotechs.whitelistdb.DbManager;
-import org.leotechs.whitelistdb.PlayerCache;
-import org.leotechs.whitelistdb.WhitelistHandler;
+import org.leotechs.whitelistdb.*;
 import org.leotechs.whitelistdb.forge.compat.PermissionCompat;
 import org.leotechs.whitelistdb.forge.compat.ProfileCompat;
 import org.slf4j.Logger;
@@ -38,6 +35,7 @@ public class WhitelistDbForge {
     private static ConfigManager configManager;
     private static DbManager dbManager;
     private static WhitelistHandler whitelistHandler;
+    private static ApiManager apiManager;
 
     public WhitelistDbForge(IEventBus modEventBus) {
         File configDir = new File("config");
@@ -45,7 +43,8 @@ public class WhitelistDbForge {
 
         configManager    = new ConfigManager(configDir);
         dbManager        = new DbManager(configManager);
-        whitelistHandler = new WhitelistHandler(dbManager, configManager);
+        apiManager       = new ApiManager(configManager);
+        whitelistHandler = new WhitelistHandler(dbManager, configManager, apiManager);
 
         PlayerCache.init(Path.of("config"));
 

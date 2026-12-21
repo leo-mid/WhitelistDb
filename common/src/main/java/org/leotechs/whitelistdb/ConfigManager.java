@@ -17,6 +17,7 @@ public class ConfigManager {
     private static final Logger LOGGER = LoggerFactory.getLogger("whitelistdb");
 
     public static class Config {
+        // Database Variables
         private String host = "localhost";
         private int port = 5432;
         private String database = "minecraft";
@@ -25,13 +26,22 @@ public class ConfigManager {
         private String table = "server_whitelists";
         private String placeholderColumn = "tag";
         private String banColumn = "banned";
-        private boolean banReasonsEnabled = false;
         private String banReasonColumn = "ban_reason";
         private boolean ssl = false;
+        // General Mod Stuff
+        private boolean banReasonsEnabled = false;
         private String message = "You are not whitelisted!";
         private boolean enabled = true;
         private String banReason = "You have been banned!";
         private String banMessageWithReason = "You have been banned!\nReason: %reason%";
+        private boolean isDatabase = true;
+        // Api Variables
+        private String apiUrl = "api.example.com";
+        private String apiKey = "your_api_key";
+        private String apiAuthType = "Bearer";
+        private String apiEndpointWhitelist = "/whitelist";
+        private String apiEndpointBan = "/ban";
+        private String apiEndpointUnban = "/unban";
 
         public String jdbcUrl() {
             return "jdbc:postgresql://" + host + ":" + port + "/" + database
@@ -49,6 +59,13 @@ public class ConfigManager {
         public boolean isBanReasonsEnabled() { return banReasonsEnabled; }
         public String getBanReasonColumn()   { return banReasonColumn; }
         public String getBanMessageWithReason() { return banMessageWithReason; }
+        public boolean isDatabase()          { return isDatabase; }
+        public String getApiUrl()            { return apiUrl; }
+        public String getApiKey()            { return apiKey; }
+        public String getApiAuthType()       { return apiAuthType; }
+        public String getApiEndpointWhitelist() { return apiEndpointWhitelist; }
+        public String getApiEndpointBan()     { return apiEndpointBan; }
+        public String getApiEndpointUnban()   { return apiEndpointUnban; }
     }
 
     private final File configFile;
@@ -103,9 +120,7 @@ public class ConfigManager {
     public String getMessage()    { return config.getMessage(); }
     public boolean isEnabled()    { return config.isEnabled(); }
     public String getBanReason()  { return config.getBanReason(); }
-    public boolean isBanReasonsEnabled() { return config.isBanReasonsEnabled(); }
-    public String getBanMessageWithReason() { return config.getBanMessageWithReason(); }
-    public String getBanReasonColumn() { return config.getBanReasonColumn(); }
+    public boolean isDatabase()   { return config.isDatabase(); }
 
     public void setWhitelistEnabled(boolean enabled) {
         config.enabled = enabled;

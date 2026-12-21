@@ -12,11 +12,15 @@ public class WhitelistHandler {
     private volatile boolean whitelistEnabled;
     private final DbManager db;
     private final ConfigManager config;
+    private final ApiManager api;
+    private volatile boolean isDatabase;
 
-    public WhitelistHandler(DbManager db, ConfigManager config) {
+    public WhitelistHandler(DbManager db, ConfigManager config, ApiManager api) {
         this.db = db;
         this.config = config;
         this.whitelistEnabled = config.isEnabled();
+        this.isDatabase = config.isDatabase();
+        this.api = api;
     }
 
     public boolean isWhitelistEnabled() {
