@@ -33,7 +33,7 @@ import java.util.concurrent.CompletableFuture;
 @Plugin(
         id = "whitelistdb",
         name = "WhitelistDb",
-        version = "1.9.0",
+        version = "1.10.0-beta",
         description = "Database-backed whitelist for Minecraft proxy servers.",
         authors = {"Leo Midili"}
 )
