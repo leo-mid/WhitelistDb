@@ -148,7 +148,7 @@ public class WhitelistDbPaper extends JavaPlugin implements Listener {
         }
 
         Bukkit.getAsyncScheduler().runNow(this, task -> {
-            if (dbManager.banPlayer(uuid, reason)) {
+            if (whitelistHandler.banPlayer(uuid, reason)) {
                 if (online != null) {
                     online.getScheduler().run(this,
                             scheduledTask -> online.kick(
@@ -172,7 +172,7 @@ public class WhitelistDbPaper extends JavaPlugin implements Listener {
         }
 
         Bukkit.getAsyncScheduler().runNow(this, task -> {
-            if (dbManager.unbanPlayer(uuid)) {
+            if (whitelistHandler.unbanPlayer(uuid)) {
                 sendMessage(sender, Component.text("Unbanned player: " + name));
             } else {
                 sendMessage(sender, Component.text("Failed to unban player: " + name).color(NamedTextColor.RED));

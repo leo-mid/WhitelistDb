@@ -4,6 +4,7 @@ plugins {
 }
 
 def minecraftVersions = [
+        "26.4.1",
         "26.4",
         "26.3",
         "26.2",
@@ -34,7 +35,7 @@ if (requested != null && !requested.startsWith("1.")) {
 // Applied regardless of whether -PminecraftVersion was passed, so the default build
 // also gets the right compat sources.
 sourceSets.main.java.srcDir(
-        minecraftVersion == "26.4" ? "src/compat/v26_4/java" : "src/compat/legacy/java"
+        minecraftVersion == "26.4" || minecraftVersion == "26.4.1" ? "src/compat/v26_4/java" : "src/compat/legacy/java"
 )
 
 // Latest NeoForge build for each Minecraft version.

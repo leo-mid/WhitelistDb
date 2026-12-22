@@ -134,7 +134,7 @@ public class WhitelistDbVelocity {
             return;
         }
 
-        if (dbManager.banPlayer(uuid, reason)) {
+        if (whitelistHandler.banPlayer(uuid, reason)) {
             if (online != null) {
                 online.disconnect(Component.text(configManager.getBanReason()).color(NamedTextColor.RED));
             }
@@ -152,7 +152,7 @@ public class WhitelistDbVelocity {
             return;
         }
 
-        if (dbManager.unbanPlayer(uuid)) {
+        if (whitelistHandler.unbanPlayer(uuid)) {
             sender.sendMessage(Component.text("Unbanned player: " + name));
         } else {
             sender.sendMessage(Component.text("Failed to unban player: " + name).color(NamedTextColor.RED));

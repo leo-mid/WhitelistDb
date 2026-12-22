@@ -169,7 +169,7 @@ public class Whitelistdbfabric implements ModInitializer {
             return 0;
         }
 
-        if (dbManager.banPlayer(uuid, reason)) {
+        if (whitelistHandler.banPlayer(uuid, reason)) {
             if (onlinePlayer != null) {
                 onlinePlayer.connection.disconnect(
                         Component.literal(configManager.getBanReason()).withStyle(ChatFormatting.RED));
@@ -192,7 +192,7 @@ public class Whitelistdbfabric implements ModInitializer {
             return 0;
         }
 
-        if (dbManager.unbanPlayer(uuid)) {
+        if (whitelistHandler.unbanPlayer(uuid)) {
             source.sendSuccess(() -> Component.literal("Unbanned player: " + name), true);
             return 1;
         }

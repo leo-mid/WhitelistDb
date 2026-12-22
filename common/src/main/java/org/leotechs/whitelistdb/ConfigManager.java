@@ -39,9 +39,7 @@ public class ConfigManager {
         private String apiUrl = "api.example.com";
         private String apiKey = "your_api_key";
         private String apiAuthType = "Bearer";
-        private String apiEndpointWhitelist = "/whitelist";
-        private String apiEndpointBan = "/ban";
-        private String apiEndpointUnban = "/unban";
+        private String apiEndpoint = "/whitelist/{uuid}";
 
         public String jdbcUrl() {
             return "jdbc:postgresql://" + host + ":" + port + "/" + database
@@ -63,9 +61,7 @@ public class ConfigManager {
         public String getApiUrl()            { return apiUrl; }
         public String getApiKey()            { return apiKey; }
         public String getApiAuthType()       { return apiAuthType; }
-        public String getApiEndpointWhitelist() { return apiEndpointWhitelist; }
-        public String getApiEndpointBan()     { return apiEndpointBan; }
-        public String getApiEndpointUnban()   { return apiEndpointUnban; }
+        public String getApiEndpoint()       { return apiEndpoint; }
     }
 
     private final File configFile;
