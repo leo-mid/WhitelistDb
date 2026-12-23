@@ -72,12 +72,15 @@ public class Whitelistdbfabric implements ModInitializer {
 
     private void registerEvents() {
 
-        ServerPlayConnectionEvents.JOIN.register((handler, sender, server) ->
+        ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> {
                 PlayerCache.cachePlayer(
                         handler.getPlayer().getGameProfile().name(),
                         handler.getPlayer().getUUID()
-                )
-        );
+                );
+                whitelistHandler.refreshTag(handler.getPlayer().getUUID());
+        });
+        ServerPlayConnectionEvents.DISCONNECT.register((handler, server) ->
+                whitelistHandler.removeTag(handler.getPlayer().getUUID()));
 
         ServerLoginConnectionEvents.QUERY_START.register((handler, server, sender, synchronizer) -> {
             GameProfile profile = ((ServerLoginNetworkHandlerAccessor) handler).getProfile();

@@ -4,6 +4,8 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ConcurrentHashMap;
 
 public class WhitelistHandler {
 
@@ -23,12 +25,28 @@ public class WhitelistHandler {
         this.api = api;
     }
 
+    private final ConcurrentHashMap<UUID, CompletableFuture<String>> tags = new ConcurrentHashMap<>();
+
     public String getPlayerPlaceholder(UUID uuid) {
-        if (isDatabase){
-            return db.getPlayerPlaceholder(uuid);
-        } else {
-            return api.getPlayerPlaceholder(uuid);
-        }
+        // Also handles players already online when the plugin loads.
+        return tags.computeIfAbsent(uuid, this::loadTag).getNow(null);
+    }
+
+    public void refreshTag(UUID uuid) {
+        tags.put(uuid, loadTag(uuid));
+    }
+
+    public void removeTag(UUID uuid) {
+        tags.remove(uuid);
+    }
+
+    private CompletableFuture<String> loadTag(UUID uuid) {
+        return CompletableFuture.supplyAsync(() -> isDatabase
+                ? db.getPlayerPlaceholder(uuid)
+                : api.getPlayerPlaceholder(uuid)).exceptionally(error -> {
+            LOGGER.warn("Failed to load tag for {}", uuid, error);
+            return null;
+        });
     }
 
     public boolean isWhitelistEnabled() {

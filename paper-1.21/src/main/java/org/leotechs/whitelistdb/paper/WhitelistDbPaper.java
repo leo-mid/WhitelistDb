@@ -11,6 +11,7 @@ import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.player.AsyncPlayerPreLoginEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
+import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.leotechs.whitelistdb.*;
 
@@ -78,10 +79,18 @@ public class WhitelistDbPaper extends JavaPlugin implements Listener {
     }
 
     @EventHandler
+    public void onPlayerQuit(PlayerQuitEvent event) {
+        whitelistHandler.removeTag(event.getPlayer().getUniqueId());
+    }
+
+    @EventHandler
     public void onPlayerJoin(PlayerJoinEvent event) {
         Player player = event.getPlayer();
         String playerName = player.getName();
         UUID playerUuid = player.getUniqueId();
+        if (Bukkit.getPluginManager().isPluginEnabled("PlaceholderAPI")) {
+            whitelistHandler.refreshTag(playerUuid);
+        }
         PlayerCache.cachePlayerInMemory(playerName, playerUuid);
         Bukkit.getAsyncScheduler().runNow(this,
                 task -> PlayerCache.saveCache());
