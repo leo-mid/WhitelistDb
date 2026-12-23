@@ -124,4 +124,4 @@ Every module uses the same `-PminecraftVersion` property and only reacts to vers
 Jars end up in each module's `build/libs` folder.
 
 ## Mod Information
-Current version: 1.10.0-beta
+Current version: 1.10.0

@@ -23,7 +23,7 @@ public class PlaceholderApi extends PlaceholderExpansion{
 
     @Override
     public @NotNull String getVersion() {
-        return "v1.10.0-beta";
+        return "v1.10.0";
     }
 
     @Override
