@@ -15,10 +15,7 @@ import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import org.geysermc.floodgate.api.FloodgateApi;
 import org.geysermc.floodgate.api.player.FloodgatePlayer;
-import org.leotechs.whitelistdb.ConfigManager;
-import org.leotechs.whitelistdb.DbManager;
-import org.leotechs.whitelistdb.PlayerCache;
-import org.leotechs.whitelistdb.WhitelistHandler;
+import org.leotechs.whitelistdb.*;
 import org.slf4j.Logger;
 
 import java.nio.file.Path;
@@ -33,7 +30,7 @@ import java.util.concurrent.CompletableFuture;
 @Plugin(
         id = "whitelistdb",
         name = "WhitelistDb",
-        version = "1.9.0",
+        version = "1.10.0-beta",
         description = "Database-backed whitelist for Minecraft proxy servers.",
         authors = {"Leo Midili"}
 )
@@ -44,6 +41,7 @@ public class WhitelistDbVelocity {
     private ConfigManager configManager;
     private DbManager dbManager;
     private WhitelistHandler whitelistHandler;
+    private ApiManager apiManager;
     private FloodgateApi floodgateApi;
 
     @Inject
@@ -53,7 +51,8 @@ public class WhitelistDbVelocity {
 
         configManager = new ConfigManager(dataDirectory.toFile());
         dbManager = new DbManager(configManager);
-        whitelistHandler = new WhitelistHandler(dbManager, configManager);
+        apiManager = new ApiManager(configManager);
+        whitelistHandler = new WhitelistHandler(dbManager, configManager, apiManager);
         PlayerCache.init(dataDirectory);
     }
 
@@ -135,7 +134,7 @@ public class WhitelistDbVelocity {
             return;
         }
 
-        if (dbManager.banPlayer(uuid, reason)) {
+        if (whitelistHandler.banPlayer(uuid, reason)) {
             if (online != null) {
                 online.disconnect(Component.text(configManager.getBanReason()).color(NamedTextColor.RED));
             }
@@ -153,7 +152,7 @@ public class WhitelistDbVelocity {
             return;
         }
 
-        if (dbManager.unbanPlayer(uuid)) {
+        if (whitelistHandler.unbanPlayer(uuid)) {
             sender.sendMessage(Component.text("Unbanned player: " + name));
         } else {
             sender.sendMessage(Component.text("Failed to unban player: " + name).color(NamedTextColor.RED));

@@ -18,10 +18,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.players.PlayerList;
-import org.leotechs.whitelistdb.ConfigManager;
-import org.leotechs.whitelistdb.DbManager;
-import org.leotechs.whitelistdb.PlayerCache;
-import org.leotechs.whitelistdb.WhitelistHandler;
+import org.leotechs.whitelistdb.*;
 import org.leotechs.whitelistdbfabric.compat.PlaceholderCompat;
 import org.leotechs.whitelistdbfabric.compat.ProfileCompat;
 import org.leotechs.whitelistdbfabric.mixin.ServerLoginNetworkHandlerAccessor;
@@ -40,6 +37,7 @@ public class Whitelistdbfabric implements ModInitializer {
     private static WhitelistHandler whitelistHandler;
     private static ConfigManager configManager;
     private static DbManager dbManager;
+    private static ApiManager apiManager;
 
     @Override
     public void onInitialize() {
@@ -48,10 +46,11 @@ public class Whitelistdbfabric implements ModInitializer {
 
         configManager = new ConfigManager(configDir);
         dbManager     = new DbManager(configManager);
+        apiManager    = new ApiManager(configManager);
 
         PlayerCache.init(Path.of("config"));
 
-        whitelistHandler = new WhitelistHandler(dbManager, configManager);
+        whitelistHandler = new WhitelistHandler(dbManager, configManager, apiManager);
 
         registerCommands();
         registerEvents();
@@ -64,7 +63,7 @@ public class Whitelistdbfabric implements ModInitializer {
         PlaceholderHandler handler = (ctx, arg) -> {
             if (ctx.player() == null) return PlaceholderResult.invalid("No player context");
             UUID uuid  = ctx.player().getUUID();
-            String val = dbManager.getPlayerPlaceholder(uuid);
+            String val = whitelistHandler.getPlayerPlaceholder(uuid);
             return val != null ? PlaceholderResult.value(val) : PlaceholderResult.value("");
         };
 
@@ -170,7 +169,7 @@ public class Whitelistdbfabric implements ModInitializer {
             return 0;
         }
 
-        if (dbManager.banPlayer(uuid, reason)) {
+        if (whitelistHandler.banPlayer(uuid, reason)) {
             if (onlinePlayer != null) {
                 onlinePlayer.connection.disconnect(
                         Component.literal(configManager.getBanReason()).withStyle(ChatFormatting.RED));
@@ -193,7 +192,7 @@ public class Whitelistdbfabric implements ModInitializer {
             return 0;
         }
 
-        if (dbManager.unbanPlayer(uuid)) {
+        if (whitelistHandler.unbanPlayer(uuid)) {
             source.sendSuccess(() -> Component.literal("Unbanned player: " + name), true);
             return 1;
         }

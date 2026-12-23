@@ -12,11 +12,23 @@ public class WhitelistHandler {
     private volatile boolean whitelistEnabled;
     private final DbManager db;
     private final ConfigManager config;
+    private final ApiManager api;
+    private volatile boolean isDatabase;
 
-    public WhitelistHandler(DbManager db, ConfigManager config) {
+    public WhitelistHandler(DbManager db, ConfigManager config, ApiManager api) {
         this.db = db;
         this.config = config;
         this.whitelistEnabled = config.isEnabled();
+        this.isDatabase = config.isDatabase();
+        this.api = api;
+    }
+
+    public String getPlayerPlaceholder(UUID uuid) {
+        if (isDatabase){
+            return db.getPlayerPlaceholder(uuid);
+        } else {
+            return api.getPlayerPlaceholder(uuid);
+        }
     }
 
     public boolean isWhitelistEnabled() {
@@ -32,7 +44,12 @@ public class WhitelistHandler {
     
     public boolean allowPlayer(UUID uuid) {
         if (!whitelistEnabled) return true;
-        boolean allowed = db.isPlayerWhitelisted(uuid);
+        boolean allowed;
+        if (isDatabase){
+            allowed = db.isPlayerWhitelisted(uuid);
+        } else {
+            allowed = api.isPlayerWhitelisted(uuid);
+        }
         if (!allowed) {
             LOGGER.warn("Whitelist denied UUID {}. If using a proxy, verify forwarding is enabled "
                     + "and that this UUID has a row in the whitelist database.", uuid);
@@ -42,6 +59,26 @@ public class WhitelistHandler {
 
     
     public boolean checkBanned(UUID uuid) {
-        return db.isPlayerBanned(uuid);
+        if(isDatabase){
+            return db.isPlayerBanned(uuid);
+        } else {
+            return api.isPlayerBanned(uuid);
+        }
+    }
+
+    public boolean banPlayer(UUID uuid, String reason) {
+        if (isDatabase){
+            return db.banPlayer(uuid, reason);
+        } else {
+            return api.banPlayer(uuid, reason);
+        }
+    }
+
+    public boolean unbanPlayer(UUID uuid) {
+        if (isDatabase){
+            return db.unbanPlayer(uuid);
+        } else {
+            return api.unbanPlayer(uuid);
+        }
     }
 }

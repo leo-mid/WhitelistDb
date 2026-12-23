@@ -23,13 +23,13 @@ public class PlaceholderApi extends PlaceholderExpansion{
 
     @Override
     public @NotNull String getVersion() {
-        return "v1.9.1";
+        return "v1.10.0-beta";
     }
 
     @Override
     public String onPlaceholderRequest(Player player, String identifier) {
         if (identifier.equals("playerinfo")) {
-            return plugin.getDatabaseManager().getPlayerPlaceholder(player.getUniqueId());
+            return plugin.getPlayerPlaceholder(player.getUniqueId());
         }
         return null;
     }
