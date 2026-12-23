@@ -64,7 +64,7 @@ public class Whitelistdbfabric implements ModInitializer {
                 (ctx, arg) -> {
                     if (ctx.player() == null) return PlaceholderResult.invalid("No player context");
                     UUID uuid  = ctx.player().getUUID();
-                    String val = dbManager.getPlayerPlaceholder(uuid);
+                    String val = whitelistHandler.getPlayerPlaceholder(uuid);
                     return val != null ? PlaceholderResult.value(val) : PlaceholderResult.value("");
                 }
         );

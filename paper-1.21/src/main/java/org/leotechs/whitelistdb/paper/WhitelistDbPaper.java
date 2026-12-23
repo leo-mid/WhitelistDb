@@ -189,6 +189,10 @@ public class WhitelistDbPaper extends JavaPlugin implements Listener {
         }
     }
 
+    String getPlayerPlaceholder(java.util.UUID uuid) {
+        return whitelistHandler.getPlayerPlaceholder(uuid);
+    }
+
     public DbManager getDatabaseManager() {
         return dbManager;
     }

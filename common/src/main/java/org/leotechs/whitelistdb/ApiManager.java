@@ -21,6 +21,7 @@ public class ApiManager {
     private final String apiUrl;
     private final String apiKey;
     private final String apiAuthType;
+    private final String placeholderColumn;
     private final String banColumn;
     private final String apiEndpoint;
 
@@ -30,6 +31,7 @@ public class ApiManager {
         this.apiUrl = normalizeBaseUrl(cfg.getApiUrl());
         this.apiKey = cfg.getApiKey();
         this.apiAuthType = cfg.getApiAuthType();
+        this.placeholderColumn = cfg.getPlaceholderColumn();
         this.banColumn = cfg.getBanColumn();
         this.apiEndpoint = cfg.getApiEndpoint();
         this.httpClient = HttpClient.newBuilder()
@@ -43,30 +45,33 @@ public class ApiManager {
     }
 
     public boolean isPlayerBanned(UUID uuid) {
-        HttpResponse<String> response = getPlayerRecord(uuid, "ban");
+        JsonElement banned = getPlayerField(uuid, "ban", banColumn);
+        return banned != null && banned.isJsonPrimitive()
+                && banned.getAsJsonPrimitive().isBoolean() && banned.getAsBoolean();
+    }
+
+    public String getPlayerPlaceholder(UUID uuid) {
+        JsonElement value = getPlayerField(uuid, "placeholder", placeholderColumn);
+        return value != null && value.isJsonPrimitive() && value.getAsJsonPrimitive().isString()
+                ? value.getAsString() : null;
+    }
+
+    private JsonElement getPlayerField(UUID uuid, String purpose, String field) {
+        HttpResponse<String> response = getPlayerRecord(uuid, purpose);
         if (response == null || response.statusCode() < 200 || response.statusCode() >= 300) {
-            return false;
+            return null;
         }
 
         try {
-            JsonElement element = JsonParser.parseString(response.body());
-            if (element.isJsonObject()) {
-                JsonObject record = element.getAsJsonObject();
-                if (record.has("data") && record.get("data").isJsonObject()) {
-                    record = record.getAsJsonObject("data");
-                }
-                JsonElement banned = record.get(banColumn);
-                if (banned != null && banned.isJsonPrimitive()
-                        && banned.getAsJsonPrimitive().isBoolean()) {
-                    return banned.getAsBoolean();
-                }
+            JsonObject record = JsonParser.parseString(response.body()).getAsJsonObject();
+            if (record.has("data") && record.get("data").isJsonObject()) {
+                record = record.getAsJsonObject("data");
             }
-            LOGGER.warn("API ban check response for {} does not contain boolean field '{}'",
-                    uuid, banColumn);
+            return record.get(field);
         } catch (Exception e) {
-            LOGGER.warn("Failed to parse API ban status for {}", uuid, e);
+            LOGGER.warn("Failed to parse API {} response for {}", purpose, uuid, e);
+            return null;
         }
-        return false;
     }
 
     public boolean banPlayer(UUID uuid, String reason) {

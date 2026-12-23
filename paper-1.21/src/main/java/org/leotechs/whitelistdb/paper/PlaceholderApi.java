@@ -29,7 +29,7 @@ public class PlaceholderApi extends PlaceholderExpansion{
     @Override
     public String onPlaceholderRequest(Player player, String identifier) {
         if (identifier.equals("playerinfo")) {
-            return plugin.getDatabaseManager().getPlayerPlaceholder(player.getUniqueId());
+            return plugin.getPlayerPlaceholder(player.getUniqueId());
         }
         return null;
     }

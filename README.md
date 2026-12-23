@@ -58,7 +58,7 @@ Default layout of `config/whitelistdb-config.json`
 If you're updating from an older version, the new settings are added to your existing config file automatically the next time the server starts.
 
 ### API mode
-Set `"isDatabase": false` to use the HTTP API instead of PostgreSQL. The whitelist endpoint is fetched as `apiEndpoint/{uuid}` a successful response means the player is whitelisted. Its JSON record must include the configured `banColumn` field as a boolean so the mod can check bans.
+Set `"isDatabase": false` to use the HTTP API instead of PostgreSQL. The whitelist endpoint is fetched as `apiEndpoint/{uuid}` a successful response means the player is whitelisted. Its JSON record must include the configured `banColumn` field as a boolean so the mod can check bans. For placeholders, include a string field named by `placeholderColumn` (default `tag`). Both fields can appear at the top level or inside a `data` object.
 
 ### Ban reasons
 * `ban_column` - the name of the true/false column that marks a player as banned.

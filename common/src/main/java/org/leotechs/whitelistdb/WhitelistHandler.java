@@ -23,6 +23,14 @@ public class WhitelistHandler {
         this.api = api;
     }
 
+    public String getPlayerPlaceholder(UUID uuid) {
+        if (isDatabase){
+            return db.getPlayerPlaceholder(uuid);
+        } else {
+            return api.getPlayerPlaceholder(uuid);
+        }
+    }
+
     public boolean isWhitelistEnabled() {
         return whitelistEnabled;
     }
