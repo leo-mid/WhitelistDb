@@ -109,12 +109,20 @@ public class Whitelistdbfabric implements ModInitializer {
         });
     }
 
+    private static boolean canAdminister(CommandSourceStack source) {
+        return Permissions.check(source, "whitelistdb.admin", 3);
+    }
+
     private void registerCommands() {
         CommandRegistrationCallback.EVENT.register((dispatcher, registryAccess, environment) ->
             dispatcher.register(
                 Commands.literal("whitelistdb")
+                    .requires(Whitelistdbfabric::canAdminister)
+                    .executes(ctx -> {
+                        ctx.getSource().sendSuccess(() -> Component.literal("Usage: /whitelistdb toggle"), false);
+                        return 1;
+                    })
                     .then(Commands.literal("toggle")
-                        .requires(src -> Permissions.check(src, "whitelistdb.admin", 4))
                         .executes(ctx -> {
                             whitelistHandler.toggleWhitelist();
                             boolean enabled = whitelistHandler.isWhitelistEnabled();
@@ -131,8 +139,12 @@ public class Whitelistdbfabric implements ModInitializer {
         CommandRegistrationCallback.EVENT.register((dispatcher, registryAccess, environment) ->
             dispatcher.register(
                 Commands.literal("wban")
-                    .requires(src -> Permissions.check(src, "whitelistdb.admin", 4))
+                    .requires(Whitelistdbfabric::canAdminister)
                     .then(Commands.argument("player", StringArgumentType.string())
+                        .suggests((ctx, builder) -> {
+                            PlayerCache.suggestPlayers(builder.getRemaining()).forEach(builder::suggest);
+                            return builder.buildFuture();
+                        })
                         .executes(ctx -> banPlayer(ctx, null))
                         .then(Commands.argument("reason", StringArgumentType.greedyString())
                             .executes(ctx -> banPlayer(ctx, StringArgumentType.getString(ctx, "reason")))))
@@ -142,8 +154,12 @@ public class Whitelistdbfabric implements ModInitializer {
         CommandRegistrationCallback.EVENT.register((dispatcher, registryAccess, environment) ->
             dispatcher.register(
                 Commands.literal("wunban")
-                    .requires(src -> Permissions.check(src, "whitelistdb.admin", 4))
+                    .requires(Whitelistdbfabric::canAdminister)
                     .then(Commands.argument("player", StringArgumentType.greedyString())
+                        .suggests((ctx, builder) -> {
+                            whitelistHandler.suggestBannedPlayers(builder.getRemaining()).forEach(builder::suggest);
+                            return builder.buildFuture();
+                        })
                         .executes(this::unbanPlayer))
             )
         );

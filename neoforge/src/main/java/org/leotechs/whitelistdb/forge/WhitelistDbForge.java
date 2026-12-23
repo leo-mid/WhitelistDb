@@ -87,8 +87,12 @@ public class WhitelistDbForge {
 
         dispatcher.register(
                 Commands.literal("whitelistdb")
+                        .requires(PermissionCompat.gamemaster())
+                        .executes(ctx -> {
+                            ctx.getSource().sendSuccess(() -> Component.literal("Usage: /whitelistdb toggle"), false);
+                            return 1;
+                        })
                         .then(Commands.literal("toggle")
-                                .requires(PermissionCompat.gamemaster())
                                 .executes(ctx -> {
                                     whitelistHandler.toggleWhitelist();
                                     boolean en = whitelistHandler.isWhitelistEnabled();
@@ -105,6 +109,10 @@ public class WhitelistDbForge {
                 Commands.literal("wban")
                         .requires(PermissionCompat.gamemaster())
                         .then(Commands.argument("player", StringArgumentType.string())
+                            .suggests((ctx, builder) -> {
+                                PlayerCache.suggestPlayers(builder.getRemaining()).forEach(builder::suggest);
+                                return builder.buildFuture();
+                            })
                                 .executes(ctx -> banPlayer(ctx, null))
                                 .then(Commands.argument("reason", StringArgumentType.greedyString())
                                     .executes(ctx -> banPlayer(ctx, StringArgumentType.getString(ctx, "reason")))))
@@ -114,6 +122,10 @@ public class WhitelistDbForge {
                 Commands.literal("wunban")
                         .requires(PermissionCompat.gamemaster())
                         .then(Commands.argument("player", StringArgumentType.greedyString())
+                            .suggests((ctx, builder) -> {
+                                whitelistHandler.suggestBannedPlayers(builder.getRemaining()).forEach(builder::suggest);
+                                return builder.buildFuture();
+                            })
                                 .executes(this::unbanPlayer))
         );
     }

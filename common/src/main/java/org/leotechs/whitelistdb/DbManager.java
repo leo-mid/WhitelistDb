@@ -4,6 +4,8 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.sql.*;
+import java.util.HashSet;
+import java.util.Set;
 import java.util.Properties;
 import java.util.UUID;
 import java.util.regex.Pattern;
@@ -160,6 +162,20 @@ public class DbManager implements AutoCloseable {
                 ResultSet::next, false, "Failed to check whitelist for {}");
     }
 
+    synchronized Set<UUID> bannedPlayers() {
+        Connection c = getConnection();
+        if (c == null) return Set.of();
+        String sql = "SELECT uuid FROM " + table + " WHERE " + banColumn + " = true";
+        try (PreparedStatement st = c.prepareStatement(sql); ResultSet rs = st.executeQuery()) {
+            Set<UUID> banned = new HashSet<>();
+            while (rs.next()) banned.add(rs.getObject(1, UUID.class));
+            return banned;
+        } catch (SQLException e) {
+            LOGGER.error("Failed to load banned players for tab completion", e);
+            return Set.of();
+        }
+    }
+
     public boolean isPlayerBanned(UUID uuid) {
         return readPlayer(uuid, "SELECT " + banColumn + " FROM " + table + " WHERE uuid = CAST(? AS uuid) LIMIT 1",
                 rs -> rs.next() && rs.getBoolean(1), false, "Failed to check ban status for {}");
@@ -179,8 +195,7 @@ public class DbManager implements AutoCloseable {
             int i = 1;
             if (banReasonsEnabled) st.setString(i++, reason);
             st.setString(i, uuid.toString());
-            st.executeUpdate();
-            return true;
+            return st.executeUpdate() > 0;
         } catch (SQLException e) {
             LOGGER.error("Failed to ban player {}", uuid, e);
         }
@@ -196,8 +211,7 @@ public class DbManager implements AutoCloseable {
                 : "UPDATE " + table + " SET " + banColumn + " = false WHERE uuid = CAST(? AS uuid)";
         try (PreparedStatement st = c.prepareStatement(sql)) {
             st.setString(1, uuid.toString());
-            st.executeUpdate();
-            return true;
+            return st.executeUpdate() > 0;
         } catch (SQLException e) {
             LOGGER.error("Failed to unban player {}", uuid, e);
         }

@@ -5,7 +5,7 @@ This mod is used to make it easier to have the same whitelist across different s
 For example, having people in a school Minecraft server, and in order for them to join, they have to verify their school email to gain access to a whitelist command from a Discord bot. (Please note that this does not provide a Discord bot.)
 
 ## Commands
-* /whitelistdb toggle
+* /whitelistdb toggle (backend, also /wdb toggle on Paper as on velocity proxy it fails to work for some reason)
   * Turns the whitelist on and off
 * /wban <player> [reason]
   * Updates the database record to show they are banned across **all servers!**
