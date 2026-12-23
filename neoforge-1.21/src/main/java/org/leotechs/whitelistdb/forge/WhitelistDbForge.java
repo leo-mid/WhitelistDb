@@ -88,8 +88,12 @@ public class WhitelistDbForge {
         var dispatcher = event.getDispatcher();
 
         dispatcher.register(
-                Commands.literal("whitelistdb")
-                        .then(PermissionCompat.requireGamemaster(Commands.literal("toggle"))
+                PermissionCompat.requireGamemaster(Commands.literal("whitelistdb"))
+                        .executes(ctx -> {
+                            ctx.getSource().sendSuccess(() -> Component.literal("Usage: /whitelistdb toggle"), false);
+                            return 1;
+                        })
+                        .then(Commands.literal("toggle")
                                 .executes(ctx -> {
                                     whitelistHandler.toggleWhitelist();
                                     boolean en = whitelistHandler.isWhitelistEnabled();
@@ -105,6 +109,10 @@ public class WhitelistDbForge {
         dispatcher.register(
                 PermissionCompat.requireGamemaster(Commands.literal("wban"))
                         .then(Commands.argument("player", StringArgumentType.string())
+                            .suggests((ctx, builder) -> {
+                                PlayerCache.suggestPlayers(builder.getRemaining()).forEach(builder::suggest);
+                                return builder.buildFuture();
+                            })
                                 .executes(ctx -> banPlayer(ctx, null))
                                 .then(Commands.argument("reason", StringArgumentType.greedyString())
                                     .executes(ctx -> banPlayer(ctx, StringArgumentType.getString(ctx, "reason")))))
@@ -113,6 +121,10 @@ public class WhitelistDbForge {
         dispatcher.register(
                 PermissionCompat.requireGamemaster(Commands.literal("wunban"))
                         .then(Commands.argument("player", StringArgumentType.greedyString())
+                            .suggests((ctx, builder) -> {
+                                whitelistHandler.suggestBannedPlayers(builder.getRemaining()).forEach(builder::suggest);
+                                return builder.buildFuture();
+                            })
                                 .executes(this::unbanPlayer))
         );
     }

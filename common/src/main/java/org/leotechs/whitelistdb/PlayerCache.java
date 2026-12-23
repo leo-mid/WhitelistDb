@@ -45,6 +45,20 @@ public class PlayerCache {
         save();
     }
 
+    public static List<String> suggestPlayers(String input) {
+        return suggestPlayers(input, uuid -> true);
+    }
+
+    static List<String> suggestPlayers(String input, java.util.function.Predicate<UUID> include) {
+        String prefix = input.toLowerCase(Locale.ROOT);
+        return NAME_TO_UUID.keySet().stream()
+                .filter(name -> name.startsWith(prefix))
+                .filter(name -> include.test(NAME_TO_UUID.get(name)))
+                .sorted()
+                .limit(100)
+                .toList();
+    }
+
     public static UUID getUuid(String username) {
         return NAME_TO_UUID.get(username.toLowerCase(Locale.ROOT));
     }

@@ -9,10 +9,6 @@ authors:
   - Leo Midili
 
 commands:
-  whitelistdb:
-    description: Toggle the database whitelist on/off.
-    usage: /whitelistdb toggle
-    permission: whitelistdb.admin
   wban:
     description: Ban a player in the database across all servers.
     usage: /wban <player> [reason]
@@ -20,6 +16,10 @@ commands:
   wunban:
     description: Unban a player in the database across all servers.
     usage: /wunban <player>
+    permission: whitelistdb.admin
+  whitelistdb:
+    description: Toggle the whitelist across all servers.
+    usage: /whitelistdb toggle
     permission: whitelistdb.admin
 
 permissions:

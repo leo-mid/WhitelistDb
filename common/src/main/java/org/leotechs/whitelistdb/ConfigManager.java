@@ -29,6 +29,7 @@ public class ConfigManager {
         private String banReasonColumn = "ban_reason";
         private boolean ssl = false;
         // General Mod Stuff
+        private boolean tagsEnabled = false;
         private boolean banReasonsEnabled = false;
         private String message = "You are not whitelisted!";
         private boolean enabled = true;
@@ -54,6 +55,7 @@ public class ConfigManager {
         public boolean isEnabled()           { return enabled; }
         public String getBanReason()         { return banReason; }
         public String getBanColumn()         { return banColumn; }
+        public boolean isTagsEnabled()       { return tagsEnabled; }
         public boolean isBanReasonsEnabled() { return banReasonsEnabled; }
         public String getBanReasonColumn()   { return banReasonColumn; }
         public String getBanMessageWithReason() { return banMessageWithReason; }

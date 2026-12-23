@@ -1,5 +1,7 @@
 package org.leotechs.whitelistdb.paper;
 
+import io.papermc.paper.command.brigadier.Commands;
+import io.papermc.paper.plugin.lifecycle.event.types.LifecycleEvents;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.Bukkit;
@@ -10,13 +12,16 @@ import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.player.AsyncPlayerPreLoginEvent;
+import org.bukkit.event.player.PlayerCommandPreprocessEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
+import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.leotechs.whitelistdb.*;
 
 import java.io.File;
 import java.nio.file.Path;
 import java.util.Arrays;
+import java.util.List;
 import java.util.UUID;
 
 public class WhitelistDbPaper extends JavaPlugin implements Listener {
@@ -40,6 +45,21 @@ public class WhitelistDbPaper extends JavaPlugin implements Listener {
 
         PlayerCache.init(Path.of("config"));
 
+        getLifecycleManager().registerEventHandler(LifecycleEvents.COMMANDS, event ->
+                event.registrar().register(Commands.literal("wdb")
+                        .requires(source -> source.getSender().hasPermission("whitelistdb.admin"))
+                        .executes(ctx -> {
+                            ctx.getSource().getSender().sendMessage(Component.text("Usage: /whitelistdb toggle"));
+                            return 1;
+                        })
+                        .then(Commands.literal("toggle").executes(ctx -> {
+                            whitelistHandler.toggleWhitelist();
+                            String state = whitelistHandler.isWhitelistEnabled() ? "ENABLED" : "DISABLED";
+                            ctx.getSource().getSender().sendMessage(Component.text("Whitelist is now " + state));
+                            return 1;
+                        }))
+                        .build(), "Toggle the database whitelist", List.of("whitelistdb")));
+
         Bukkit.getPluginManager().registerEvents(this, this);
 
         getLogger().info("[WhitelistDB] Paper plugin enabled. Whitelist = " + configManager.isEnabled());
@@ -57,6 +77,15 @@ public class WhitelistDbPaper extends JavaPlugin implements Listener {
             dbManager.close();
         }
         getLogger().info("[WhitelistDB] Paper plugin disabled.");
+    }
+
+    // Another command registration can shadow the long label before Brigadier parses toggle.
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void onToggleCommand(PlayerCommandPreprocessEvent event) {
+        if (event.getMessage().trim().equalsIgnoreCase("/whitelistdb toggle")
+                && event.getPlayer().hasPermission("whitelistdb.admin")) {
+            event.setMessage("/whitelistdb:wdb toggle");
+        }
     }
 
     @EventHandler(priority = EventPriority.HIGH)
@@ -78,34 +107,36 @@ public class WhitelistDbPaper extends JavaPlugin implements Listener {
     }
 
     @EventHandler
+    public void onPlayerQuit(PlayerQuitEvent event) {
+        whitelistHandler.removeTag(event.getPlayer().getUniqueId());
+    }
+
+    @EventHandler
     public void onPlayerJoin(PlayerJoinEvent event) {
         Player player = event.getPlayer();
         String playerName = player.getName();
         UUID playerUuid = player.getUniqueId();
+        if (Bukkit.getPluginManager().isPluginEnabled("PlaceholderAPI")) {
+            whitelistHandler.refreshTag(playerUuid);
+        }
         PlayerCache.cachePlayerInMemory(playerName, playerUuid);
         Bukkit.getAsyncScheduler().runNow(this,
                 task -> PlayerCache.saveCache());
     }
 
     @Override
+    public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
+        if (!sender.hasPermission("whitelistdb.admin") || args.length != 1) return List.of();
+        return switch (command.getName()) {
+            case "wban" -> PlayerCache.suggestPlayers(args[0]);
+            case "wunban" -> whitelistHandler.suggestBannedPlayers(args[0]);
+            default -> List.of();
+        };
+    }
+
+    @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
         switch (command.getName().toLowerCase()) {
-            case "whitelistdb" -> {
-                if (args.length == 1 && args[0].equalsIgnoreCase("toggle")) {
-                    if (!sender.hasPermission("whitelistdb.admin")) {
-                        sender.sendMessage(Component.text("You don't have permission.").color(NamedTextColor.RED));
-                        return true;
-                    }
-                    whitelistHandler.toggleWhitelist();
-                    boolean enabled = whitelistHandler.isWhitelistEnabled();
-                    sender.sendMessage(Component.text(
-                            "Whitelist is now " + (enabled ? "ENABLED" : "DISABLED")));
-                } else {
-                    sender.sendMessage(Component.text("Usage: /whitelistdb toggle"));
-                }
-                return true;
-            }
-
             case "wban" -> {
                 if (!sender.hasPermission("whitelistdb.admin")) {
                     sender.sendMessage(Component.text("You don't have permission.").color(NamedTextColor.RED));
