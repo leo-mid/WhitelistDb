@@ -39,7 +39,8 @@ Default layout of `config/whitelistdb-config.json`
   "username": "postgres",
   "password": "password",
   "table": "server_whitelists",
-  "placeholder_column": "tag",
+  "tagsEnabled": false,
+  "placeholderColumn": "tag",
   "ban_column": "banned",
   "ban_reasons_enabled": false,
   "ban_reason_column": "ban_reason",
@@ -68,12 +69,14 @@ Set `"isDatabase": false` to use the HTTP API instead of PostgreSQL. The whiteli
 * `banMessageWithReason` - the kick message used when a ban has a reason. `%reason%` is replaced with the reason and `\n` starts a new line.
   Bans without a reason (or with reasons turned off) use `banReason` instead.
 
+Set `"tagsEnabled": true` in `whitelistdb-config.json` and restart the server to load tags. New and existing configs default to `false` when the setting is absent. Disabled placeholders return empty text and skip tag queries. When enabled, tags refresh on join and stay cached until disconnect.
+
 Placeholder syntax depends on the platform:
 * Paper/Paper 1.21 with PlaceholderAPI: `%whitelistdb_playerinfo%`
 * Fabric: `%whitelistdb:playerinfo%`
 * On Fabric 1.21.x, the old `%whitelistdb:school%` placeholder also still works.
 
-The value comes from the configured `placeholder_column` (default `tag`) and may be text. TAB's playerlist objective only accepts a numeric value, so use this placeholder in a text-capable TAB field (such as the tablist name/header/footer), or configure `placeholder_column` to reference a column whose value is numeric if you specifically need it for an objective.
+The value comes from the configured `placeholderColumn` (default `tag`) and may be text. TAB's playerlist objective only accepts a numeric value, so use this placeholder in a text-capable TAB field (such as the tablist name/header/footer), or configure `placeholderColumn` to reference a column whose value is numeric if you specifically need it for an objective.
 
 Please note that currently neoforge **does not** support placeholders!
 

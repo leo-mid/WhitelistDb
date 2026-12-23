@@ -28,11 +28,13 @@ public class WhitelistHandler {
     private final ConcurrentHashMap<UUID, CompletableFuture<String>> tags = new ConcurrentHashMap<>();
 
     public String getPlayerPlaceholder(UUID uuid) {
+        if (!config.get().isTagsEnabled()) return "";
         // Also handles players already online when the plugin loads.
         return tags.computeIfAbsent(uuid, this::loadTag).getNow(null);
     }
 
     public void refreshTag(UUID uuid) {
+        if (!config.get().isTagsEnabled()) return;
         tags.put(uuid, loadTag(uuid));
     }
 
